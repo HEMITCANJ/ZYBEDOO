@@ -1,5 +1,6 @@
 package io.github.hemitcanj.zybedoo.ui.screens
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -41,8 +42,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.painter.DrawablePainter
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.unit.dp
+import androidx.core.graphics.drawable.toBitmap
 import io.github.hemitcanj.zybedoo.data.AppInfo
 import io.github.hemitcanj.zybedoo.ui.AppViewModel
 
@@ -100,10 +102,12 @@ fun AppsScreen(viewModel: AppViewModel) {
                                 if (app.isSystem) " · 系统" else "")
                         },
                         leadingContent = {
-                            val icon = app.icon
-                            if (icon != null) {
-                                androidx.compose.foundation.Image(
-                                    DrawablePainter(icon),
+                            val iconBitmap = remember(app) {
+                                app.icon?.toBitmap()?.asImageBitmap()
+                            }
+                            if (iconBitmap != null) {
+                                Image(
+                                    bitmap = iconBitmap,
                                     contentDescription = null,
                                     modifier = Modifier.size(40.dp)
                                 )
