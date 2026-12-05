@@ -41,7 +41,7 @@ setup_env() {
     if [ ! -x "$SDK_DIR/cmdline-tools/latest/bin/sdkmanager" ]; then
         echo "[env] 下载 cmdline-tools ..."
         curl -fL --retry 3 -o /tmp/cmdline-tools.zip \
-            "https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip" || return 1
+            "https://dl.google.com/android/repository/commandlinetools-linux-17093898_latest.zip" || return 1
         mkdir -p "$SDK_DIR/cmdline-tools"
         unzip -q -o /tmp/cmdline-tools.zip -d "$SDK_DIR/cmdline-tools" || return 1
         rm -rf "$SDK_DIR/cmdline-tools/latest"
@@ -50,9 +50,19 @@ setup_env() {
 
     export JAVA_HOME="$JDK_DIR"
     yes | "$SDK_DIR/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$SDK_DIR" --licenses > /dev/null 2>&1
-    echo "[env] 安装 platform-tools / platforms;android-36 / build-tools;36.0.0 ..."
+    echo "[env] 安装 platform-tools / platforms;android-37 / build-tools;37.0.0 ..."
     "$SDK_DIR/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$SDK_DIR" \
-        "platform-tools" "platforms;android-36" "build-tools;36.0.0" || return 1
+        "platform-tools" "platforms;android-37" "build-tools;37.0.0" || return 1
+
+    # 新版仓库提供点版本平台（android-37.0 等），AGP 按 android-37 查找且需整数 ApiLevel
+    if [ -d "$SDK_DIR/platforms/android-37.0" ]; then
+        rm -rf "$SDK_DIR/platforms/android-37"
+        mv "$SDK_DIR/platforms/android-37.0" "$SDK_DIR/platforms/android-37"
+    fi
+    if [ -f "$SDK_DIR/platforms/android-37/source.properties" ]; then
+        sed -i 's/^AndroidVersion.ApiLevel=.*/AndroidVersion.ApiLevel=37/' \
+            "$SDK_DIR/platforms/android-37/source.properties"
+    fi
     echo "[env] 环境准备完成"
     return 0
 }
