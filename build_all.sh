@@ -54,14 +54,23 @@ setup_env() {
     "$SDK_DIR/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$SDK_DIR" \
         "platform-tools" "platforms;android-37" "build-tools;37.0.0" || return 1
 
-    # 新版仓库提供点版本平台（android-37.0 等），AGP 按 android-37 查找且需整数 ApiLevel
+    # 新版仓库提供点版本平台（android-37.0 等），AGP 需要经典 android-37 布局
     if [ -d "$SDK_DIR/platforms/android-37.0" ]; then
         rm -rf "$SDK_DIR/platforms/android-37"
         mv "$SDK_DIR/platforms/android-37.0" "$SDK_DIR/platforms/android-37"
     fi
-    if [ -f "$SDK_DIR/platforms/android-37/source.properties" ]; then
-        sed -i 's/^AndroidVersion.ApiLevel=.*/AndroidVersion.ApiLevel=37/' \
-            "$SDK_DIR/platforms/android-37/source.properties"
+    P="$SDK_DIR/platforms/android-37"
+    if [ -f "$P/package.xml" ]; then
+        sed -i 's#path="platforms;android-37.0"#path="platforms;android-37"#;
+                s#<api-level>37.0</api-level>#<api-level>37</api-level>#;
+                /<codename><\/codename>/d;
+                s#Android SDK Platform 37.0#Android SDK Platform 37#' "$P/package.xml"
+    fi
+    if [ -f "$P/source.properties" ]; then
+        sed -i '/^AndroidVersion.CodeName=/d;
+                /^AndroidVersion.PreviewSdkInt=/d;
+                /^AndroidVersion.BetaVersion=/d;
+                s/^AndroidVersion.ApiLevel=.*/AndroidVersion.ApiLevel=37/' "$P/source.properties"
     fi
     echo "[env] 环境准备完成"
     return 0
