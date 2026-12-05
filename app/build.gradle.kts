@@ -4,9 +4,15 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
+@Suppress("UnstableApiUsage")
 android {
     namespace = "io.github.hemitcanj.zybedoo"
-    compileSdk = 37
+    buildToolsVersion = "37.0.0"
+    compileSdk {
+        version = release(37) {
+            minorApiLevel = 2
+        }
+    }
 
     defaultConfig {
         applicationId = "io.github.hemitcanj.zybedoo"

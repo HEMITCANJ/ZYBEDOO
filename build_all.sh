@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Z-BEDOO 一键构建：JDK21 + Android SDK 36 + Gradle 8.14.6
+# Z-BEDOO 一键构建：JDK21 + Android SDK 37.2 + Gradle 9.9.3
 # 用法: bash build_all.sh        # 环境准备 + 编译
 #       bash build_all.sh setup  # 仅环境准备
 set -u
@@ -11,7 +11,7 @@ export https_proxy=http://$PROXY_HOST:$PROXY_PORT
 
 JDK_DIR=/opt/jdk21
 SDK_DIR=/opt/android-sdk
-GRADLE_DIR=/opt/gradle-8.14.6
+GRADLE_DIR=/opt/gradle-9.9.3
 APK_OUT=/workspace/Z-BEDOO-v0.0.1beta2-debug.apk
 LOG=/tmp/build_log.txt
 STATUS=/tmp/build_status.txt
@@ -31,12 +31,12 @@ setup_env() {
     echo "[env] JDK OK: $("$JDK_DIR/bin/java" -version 2>&1 | head -1)"
 
     if [ ! -x "$GRADLE_DIR/bin/gradle" ]; then
-        echo "[env] 下载 Gradle 8.14.6 ..."
+        echo "[env] 下载 Gradle 9.9.3 ..."
         curl -fL --retry 3 -o /tmp/gradle.zip \
-            "https://services.gradle.org/distributions/gradle-8.14.6-bin.zip" || return 1
+            "https://services.gradle.org/distributions/gradle-9.9.3-bin.zip" || return 1
         unzip -q -o /tmp/gradle.zip -d /opt || return 1
     fi
-    echo "[env] Gradle OK: $("$GRADLE_DIR/bin/gradle" --version 2>/dev/null | grep '^Gradle' || echo 8.14.6)"
+    echo "[env] Gradle OK: $("$GRADLE_DIR/bin/gradle" --version 2>/dev/null | grep '^Gradle' || echo 9.9.3)"
 
     if [ ! -x "$SDK_DIR/cmdline-tools/latest/bin/sdkmanager" ]; then
         echo "[env] 下载 cmdline-tools ..."
@@ -50,28 +50,10 @@ setup_env() {
 
     export JAVA_HOME="$JDK_DIR"
     yes | "$SDK_DIR/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$SDK_DIR" --licenses > /dev/null 2>&1
-    echo "[env] 安装 platform-tools / platforms;android-37 / build-tools;37.0.0 ..."
+    echo "[env] 安装 platform-tools / platforms;android-37.2 / build-tools;37.0.0 ..."
     "$SDK_DIR/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$SDK_DIR" \
-        "platform-tools" "platforms;android-37" "build-tools;37.0.0" || return 1
+        "platform-tools" "platforms;android-37.2" "build-tools;37.0.0" || return 1
 
-    # 新版仓库提供点版本平台（android-37.0 等），AGP 需要经典 android-37 布局
-    if [ -d "$SDK_DIR/platforms/android-37.0" ]; then
-        rm -rf "$SDK_DIR/platforms/android-37"
-        mv "$SDK_DIR/platforms/android-37.0" "$SDK_DIR/platforms/android-37"
-    fi
-    P="$SDK_DIR/platforms/android-37"
-    if [ -f "$P/package.xml" ]; then
-        sed -i 's#path="platforms;android-37.0"#path="platforms;android-37"#;
-                s#<api-level>37.0</api-level>#<api-level>37</api-level>#;
-                /<codename><\/codename>/d;
-                s#Android SDK Platform 37.0#Android SDK Platform 37#' "$P/package.xml"
-    fi
-    if [ -f "$P/source.properties" ]; then
-        sed -i '/^AndroidVersion.CodeName=/d;
-                /^AndroidVersion.PreviewSdkInt=/d;
-                /^AndroidVersion.BetaVersion=/d;
-                s/^AndroidVersion.ApiLevel=.*/AndroidVersion.ApiLevel=37/' "$P/source.properties"
-    fi
     echo "[env] 环境准备完成"
     return 0
 }
