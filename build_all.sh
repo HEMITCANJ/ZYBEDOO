@@ -64,9 +64,9 @@ build_apk() {
     export ANDROID_SDK_ROOT="$SDK_DIR"
     cd /workspace || return 1
     echo "[build] gradle assembleDebug ..."
-    "$GRADLE_DIR/bin/gradle" --no-daemon --max-workers=2 \
+    "$GRADLE_DIR/bin/gradle" --no-daemon --max-workers=1 \
         -Dkotlin.compiler.execution.strategy=in-process \
-        -Dorg.gradle.jvmargs="-Xmx1536m -XX:MaxMetaspaceSize=384m" \
+        -Dorg.gradle.jvmargs="-Xmx1024m -XX:MaxMetaspaceSize=320m" \
         -Dhttp.proxyHost=$PROXY_HOST -Dhttp.proxyPort=$PROXY_PORT \
         -Dhttps.proxyHost=$PROXY_HOST -Dhttps.proxyPort=$PROXY_PORT \
         -p /workspace assembleDebug
