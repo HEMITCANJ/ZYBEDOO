@@ -12,17 +12,17 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Refresh
-import androidx.compose.material3.Card
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import io.github.hemitcanj.zybedoo.ui.AppViewModel
+import top.yukonga.miuix.kmp.basic.Card
+import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.basic.IconButton
+import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
 fun SystemScreen(viewModel: AppViewModel) {
@@ -48,7 +48,10 @@ fun SystemScreen(viewModel: AppViewModel) {
         Card(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(16.dp)) {
                 if (viewModel.systemRows.isEmpty()) {
-                    Text("加载中…", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(
+                        "加载中…",
+                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary
+                    )
                 } else {
                     viewModel.systemRows.forEach { (label, value) ->
                         InfoRow(label, value)
@@ -60,8 +63,8 @@ fun SystemScreen(viewModel: AppViewModel) {
         Spacer(Modifier.height(16.dp))
         Text(
             "信息来自系统 Build / ActivityManager / StatFs，实时读取，无需 ADB 连接。",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+            style = MiuixTheme.textStyles.footnote2,
+            color = MiuixTheme.colorScheme.onSurfaceVariantSummary
         )
     }
 }

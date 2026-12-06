@@ -7,13 +7,6 @@ import androidx.compose.material.icons.outlined.Apps
 import androidx.compose.material.icons.outlined.Build
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Link
-import androidx.compose.material3.Icon
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -26,6 +19,11 @@ import io.github.hemitcanj.zybedoo.ui.screens.AppsScreen
 import io.github.hemitcanj.zybedoo.ui.screens.ConnectScreen
 import io.github.hemitcanj.zybedoo.ui.screens.SystemScreen
 import io.github.hemitcanj.zybedoo.ui.screens.ToolsScreen
+import top.yukonga.miuix.kmp.basic.NavigationBar
+import top.yukonga.miuix.kmp.basic.NavigationBarItem
+import top.yukonga.miuix.kmp.basic.Scaffold
+import top.yukonga.miuix.kmp.basic.SnackbarHost
+import top.yukonga.miuix.kmp.basic.SnackbarHostState
 
 private data class TabItem(val icon: ImageVector, val label: String)
 
@@ -55,8 +53,8 @@ fun RootScreen(viewModel: AppViewModel) {
                     NavigationBarItem(
                         selected = tab == index,
                         onClick = { tab = index },
-                        icon = { Icon(item.icon, item.label) },
-                        label = { Text(item.label) }
+                        icon = item.icon,
+                        label = item.label
                     )
                 }
             }
