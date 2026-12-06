@@ -17,8 +17,8 @@ android {
         applicationId = "io.github.hemitcanj.zybedoo"
         minSdk = 26
         targetSdk = 35
-        versionCode = 2
-        versionName = "0.0.1-beta2"
+        versionCode = 3
+        versionName = "0.0.2-alpha1"
     }
 
     buildTypes {
@@ -66,4 +66,7 @@ dependencies {
     implementation("androidx.compose.foundation:foundation:1.12.0")
     implementation("top.yukonga.miuix.kmp:miuix-ui:0.9.4")
     implementation("androidx.compose.material:material-icons-extended:1.7.8")
+
+    implementation("dev.rikka.shizuku:api:13.1.5")
+    implementation("dev.rikka.shizuku:provider:13.1.5")
 }

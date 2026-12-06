@@ -2,6 +2,7 @@ package io.github.hemitcanj.zybedoo.ui
 
 import android.app.Application
 import android.content.Intent
+import android.content.pm.PackageManager
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -9,14 +10,17 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.hemitcanj.zybedoo.adb.AdbDevice
 import io.github.hemitcanj.zybedoo.adb.AdbManager
+import io.github.hemitcanj.zybedoo.adb.AdbResult
 import io.github.hemitcanj.zybedoo.data.AppInfo
 import io.github.hemitcanj.zybedoo.data.AppRepository
 import io.github.hemitcanj.zybedoo.data.SettingsStore
 import io.github.hemitcanj.zybedoo.data.SystemRepository
+import io.github.hemitcanj.zybedoo.shizuku.ShizukuEngine
 import io.github.hemitcanj.zybedoo.ui.pair.PairingNotifier
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import rikka.shizuku.Shizuku
 
 /** Intent URI 构造：一键跳转无线调试 + 自定义 Fragment 跳转。 */
 object IntentJump {
@@ -58,8 +62,91 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     var message by mutableStateOf<String?>(null)
 
+    /** 激活状态：1 = 未激活，2 = 已激活。 */
+    var activationState by mutableStateOf(1)
+        private set
+
+    /** 激活引擎名："ADB"（配对启动）/ "AdbApi"（Shizuku 启动），未激活为 null。 */
+    var engineName by mutableStateOf<String?>(null)
+        private set
+
+    var shizukuInstalled by mutableStateOf(false)
+        private set
+
+    var shizukuRunning by mutableStateOf(false)
+        private set
+
+    var shizukuGranted by mutableStateOf(false)
+        private set
+
+    private val shizukuPermissionListener =
+        Shizuku.OnRequestPermissionResultListener { _, grantResult ->
+            val granted = grantResult == PackageManager.PERMISSION_GRANTED
+            refreshActivation()
+            message = if (granted) {
+                "Shizuku 授权成功，已激活（${ShizukuEngine.ENGINE_NAME}）"
+            } else {
+                "Shizuku 授权被拒绝"
+            }
+        }
+
+    init {
+        refreshActivation()
+    }
+
+    /**
+     * 刷新激活状态：有 ADB 已连接设备 → 2 + "ADB"（优先）；
+     * 否则 Shizuku 服务可用且已授权 → 2 + "AdbApi"；否则 1。
+     */
+    fun refreshActivation() {
+        shizukuInstalled = ShizukuEngine.isInstalled(getApplication())
+        shizukuRunning = ShizukuEngine.isRunning()
+        shizukuGranted = ShizukuEngine.isPermissionGranted()
+        val adbActive = devices.any { it.state == "device" }
+        activationState = if (adbActive || shizukuGranted) 2 else 1
+        engineName = when {
+            adbActive -> "ADB"
+            shizukuGranted -> ShizukuEngine.ENGINE_NAME
+            else -> null
+        }
+    }
+
+    /** 请求 Shizuku 授权，成功后激活引擎 AdbApi。 */
+    fun requestShizukuPermission() {
+        refreshActivation()
+        if (!shizukuInstalled) {
+            message = "未安装 Shizuku，请先安装并启动 Shizuku"
+            return
+        }
+        if (!shizukuRunning) {
+            message = "Shizuku 未运行，请先打开 Shizuku 并启动服务"
+            return
+        }
+        if (shizukuGranted) {
+            message = "Shizuku 已授权（${ShizukuEngine.ENGINE_NAME}）"
+            return
+        }
+        try {
+            ShizukuEngine.requestPermission(shizukuPermissionListener)
+            message = "已请求 Shizuku 授权"
+        } catch (e: Exception) {
+            message = "请求授权失败: ${e.message}"
+        }
+    }
+
+    /** 当前激活引擎为 AdbApi（Shizuku）时命令走 Shizuku，否则走内置 ADB。 */
+    private fun useShizuku(): Boolean = engineName == ShizukuEngine.ENGINE_NAME
+
+    private fun execShell(command: String): AdbResult =
+        if (useShizuku()) ShizukuEngine.shell(command) else adb.shell(command)
+
     fun clearMessage() {
         message = null
+    }
+
+    override fun onCleared() {
+        ShizukuEngine.removePermissionListener(shizukuPermissionListener)
+        super.onCleared()
     }
 
     /** 通知配对：发送可回复配对码的通知，配对在通知栏直接完成。 */
@@ -155,6 +242,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         val (result, list) = withContext(Dispatchers.IO) { adb.devices() }
         appendOutput(result.output)
         devices = list
+        refreshActivation()
         if (list.isEmpty()) message = "当前无已连接设备"
     }
 
@@ -164,7 +252,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         if (command.isBlank()) return
         viewModelScope.launch {
             busy = true
-            val result = withContext(Dispatchers.IO) { adb.shell(command.trim()) }
+            val result = withContext(Dispatchers.IO) { execShell(command.trim()) }
             appendOutput("$ $command\n${result.output}")
             if (!result.isSuccess) message = "命令执行异常 (exit=${result.exitCode})"
             busy = false
@@ -196,9 +284,11 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         }
         viewModelScope.launch {
             busy = true
-            val result = withContext(Dispatchers.IO) { adb.launch(packageName) }
+            val result = withContext(Dispatchers.IO) {
+                if (useShizuku()) ShizukuEngine.launch(packageName) else adb.launch(packageName)
+            }
             appendOutput(result.output)
-            message = "已通过 ADB 启动 $packageName"
+            message = "已通过 $engineName 启动 $packageName"
             busy = false
         }
     }
@@ -206,7 +296,9 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     fun forceStop(packageName: String) {
         viewModelScope.launch {
             busy = true
-            val result = withContext(Dispatchers.IO) { adb.forceStop(packageName) }
+            val result = withContext(Dispatchers.IO) {
+                if (useShizuku()) ShizukuEngine.forceStop(packageName) else adb.forceStop(packageName)
+            }
             appendOutput(result.output)
             message = "已强制停止 $packageName"
             busy = false
@@ -216,7 +308,9 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     fun uninstallApp(packageName: String) {
         viewModelScope.launch {
             busy = true
-            val result = withContext(Dispatchers.IO) { adb.uninstall(packageName) }
+            val result = withContext(Dispatchers.IO) {
+                if (useShizuku()) ShizukuEngine.uninstall(packageName) else adb.uninstall(packageName)
+            }
             appendOutput(result.output)
             message = if (result.output.contains("Success")) {
                 "已卸载 $packageName"
@@ -251,10 +345,12 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                 getApplication<Application>().startActivity(intent)
                 message = "已发起跳转"
             } catch (e: Exception) {
-                val result = withContext(Dispatchers.IO) { adb.startActivityUri(uri) }
+                val result = withContext(Dispatchers.IO) {
+                    if (useShizuku()) ShizukuEngine.startActivityUri(uri) else adb.startActivityUri(uri)
+                }
                 appendOutput(result.output)
                 message = if (result.isSuccess) {
-                    "已通过 ADB 发起跳转"
+                    "已通过 $engineName 发起跳转"
                 } else {
                     "跳转失败: ${e.message ?: result.output.take(160)}"
                 }
