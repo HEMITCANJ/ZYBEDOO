@@ -6,6 +6,7 @@ import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.text.TextRecognition
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions
 import kotlin.coroutines.resume
+import kotlinx.coroutines.suspendCancellableCoroutine
 
 /**
  * 离线 OCR 读取配对码（内置 ML Kit 模型，无需 Google Play Services，各机型/平板可用）。
@@ -42,7 +43,7 @@ object PairingOcr {
     }
 
     private suspend fun recognize(bitmap: Bitmap): String? =
-        kotlin.coroutines.suspendCancellableCoroutine { cont ->
+        suspendCancellableCoroutine { cont ->
             recognizer.process(InputImage.fromBitmap(bitmap, 0))
                 .addOnSuccessListener { result ->
                     if (cont.isActive) cont.resume(result.text)
