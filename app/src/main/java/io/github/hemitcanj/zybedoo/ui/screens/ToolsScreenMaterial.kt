@@ -66,23 +66,23 @@ fun ToolsScreenMaterial(viewModel: AppViewModel) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (viewModel.uiMode == UiMode.MIUIX) {
                         Button(
-                            onClick = { viewModel.setUiMode(UiMode.MIUIX) },
+                            onClick = { viewModel.switchUiMode(UiMode.MIUIX) },
                             modifier = Modifier.weight(1f)
                         ) { Text("Miuix 风格（当前）") }
                     } else {
                         OutlinedButton(
-                            onClick = { viewModel.setUiMode(UiMode.MIUIX) },
+                            onClick = { viewModel.switchUiMode(UiMode.MIUIX) },
                             modifier = Modifier.weight(1f)
                         ) { Text("Miuix 风格") }
                     }
                     if (viewModel.uiMode == UiMode.MATERIAL) {
                         Button(
-                            onClick = { viewModel.setUiMode(UiMode.MATERIAL) },
+                            onClick = { viewModel.switchUiMode(UiMode.MATERIAL) },
                             modifier = Modifier.weight(1f)
                         ) { Text("Material 风格（当前）") }
                     } else {
                         OutlinedButton(
-                            onClick = { viewModel.setUiMode(UiMode.MATERIAL) },
+                            onClick = { viewModel.switchUiMode(UiMode.MATERIAL) },
                             modifier = Modifier.weight(1f)
                         ) { Text("Material 风格") }
                     }

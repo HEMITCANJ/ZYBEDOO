@@ -72,7 +72,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     var uiMode by mutableStateOf(settings.uiMode)
         private set
 
-    fun setUiMode(mode: String) {
+    fun switchUiMode(mode: String) {
         settings.uiMode = mode
         uiMode = mode
         message = if (mode == UiMode.MATERIAL) "已切换到 Material 风格" else "已切换到 Miuix 风格"

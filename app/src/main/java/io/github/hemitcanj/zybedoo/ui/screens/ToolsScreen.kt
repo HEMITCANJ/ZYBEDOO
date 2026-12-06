@@ -64,14 +64,14 @@ fun ToolsScreen(viewModel: AppViewModel) {
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button(
-                        onClick = { viewModel.setUiMode(UiMode.MIUIX) },
+                        onClick = { viewModel.switchUiMode(UiMode.MIUIX) },
                         enabled = viewModel.uiMode != UiMode.MIUIX,
                         modifier = Modifier.weight(1f)
                     ) {
                         Text(if (viewModel.uiMode == UiMode.MIUIX) "Miuix 风格（当前）" else "Miuix 风格")
                     }
                     Button(
-                        onClick = { viewModel.setUiMode(UiMode.MATERIAL) },
+                        onClick = { viewModel.switchUiMode(UiMode.MATERIAL) },
                         enabled = viewModel.uiMode != UiMode.MATERIAL,
                         modifier = Modifier.weight(1f)
                     ) {
