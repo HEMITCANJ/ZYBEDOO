@@ -2,6 +2,7 @@ package io.github.hemitcanj.zybedoo.ui.screens
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -11,6 +12,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Launch
+import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material.icons.outlined.Terminal
 import androidx.compose.runtime.Composable
@@ -23,6 +25,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import io.github.hemitcanj.zybedoo.ui.AppViewModel
 import io.github.hemitcanj.zybedoo.ui.IntentJump
+import io.github.hemitcanj.zybedoo.ui.UiMode
 import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.HorizontalDivider
@@ -48,6 +51,36 @@ fun ToolsScreen(viewModel: AppViewModel) {
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
+        SectionTitle(Icons.Outlined.Palette, "界面风格")
+        Card(Modifier.fillMaxWidth()) {
+            Column(
+                Modifier.padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text(
+                    "两套风格全部内置：Miuix（HyperOS 卡片风格）与 Material You（Material 3 动态取色）。",
+                    style = MiuixTheme.textStyles.footnote2,
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(
+                        onClick = { viewModel.setUiMode(UiMode.MIUIX) },
+                        enabled = viewModel.uiMode != UiMode.MIUIX,
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Text(if (viewModel.uiMode == UiMode.MIUIX) "Miuix 风格（当前）" else "Miuix 风格")
+                    }
+                    Button(
+                        onClick = { viewModel.setUiMode(UiMode.MATERIAL) },
+                        enabled = viewModel.uiMode != UiMode.MATERIAL,
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Text(if (viewModel.uiMode == UiMode.MATERIAL) "Material 风格（当前）" else "Material 风格")
+                    }
+                }
+            }
+        }
+
         SectionTitle(Icons.AutoMirrored.Filled.Launch, "一键跳转无线调试")
         Card(Modifier.fillMaxWidth()) {
             Column(

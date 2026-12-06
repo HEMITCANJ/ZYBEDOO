@@ -12,7 +12,7 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.hemitcanj.zybedoo.ui.AppViewModel
 import io.github.hemitcanj.zybedoo.ui.RootScreen
-import io.github.hemitcanj.zybedoo.ui.theme.ZBEDOOTheme
+import io.github.hemitcanj.zybedoo.ui.theme.AppTheme
 
 class MainActivity : ComponentActivity() {
 
@@ -24,8 +24,8 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         requestNotificationPermissionIfNeeded()
         setContent {
-            ZBEDOOTheme {
-                val viewModel: AppViewModel = viewModel()
+            val viewModel: AppViewModel = viewModel()
+            AppTheme(uiMode = viewModel.uiMode) {
                 RootScreen(viewModel)
             }
         }

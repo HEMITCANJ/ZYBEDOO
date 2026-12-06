@@ -25,17 +25,27 @@ import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.SnackbarHost
 import top.yukonga.miuix.kmp.basic.SnackbarHostState
 
-private data class TabItem(val icon: ImageVector, val label: String)
+internal data class TabItem(val icon: ImageVector, val label: String)
 
-private val tabs = listOf(
+internal val tabs = listOf(
     TabItem(Icons.Outlined.Link, "连接"),
     TabItem(Icons.Outlined.Apps, "应用"),
     TabItem(Icons.Outlined.Info, "系统"),
     TabItem(Icons.Outlined.Build, "工具")
 )
 
+/** 顶层界面：按界面风格切换 Miuix / Material 两套实现。 */
 @Composable
 fun RootScreen(viewModel: AppViewModel) {
+    if (viewModel.uiMode == UiMode.MATERIAL) {
+        RootScreenMaterial(viewModel)
+    } else {
+        RootScreenMiuix(viewModel)
+    }
+}
+
+@Composable
+private fun RootScreenMiuix(viewModel: AppViewModel) {
     var tab by remember { mutableStateOf(0) }
     val snackbarHostState = remember { SnackbarHostState() }
 

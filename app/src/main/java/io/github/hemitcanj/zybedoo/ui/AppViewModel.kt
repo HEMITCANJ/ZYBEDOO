@@ -22,6 +22,12 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import rikka.shizuku.Shizuku
 
+/** 界面风格（对应 KernelSU Style UI Kit 的两套风格）。 */
+object UiMode {
+    const val MIUIX = "miuix"
+    const val MATERIAL = "material"
+}
+
 /** Intent URI 构造：一键跳转无线调试 + 自定义 Fragment 跳转。 */
 object IntentJump {
 
@@ -61,6 +67,16 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         private set
 
     var message by mutableStateOf<String?>(null)
+
+    /** 界面风格：UiMode.MIUIX / UiMode.MATERIAL。 */
+    var uiMode by mutableStateOf(settings.uiMode)
+        private set
+
+    fun setUiMode(mode: String) {
+        settings.uiMode = mode
+        uiMode = mode
+        message = if (mode == UiMode.MATERIAL) "已切换到 Material 风格" else "已切换到 Miuix 风格"
+    }
 
     /** 激活状态：1 = 未激活，2 = 已激活。 */
     var activationState by mutableStateOf(1)

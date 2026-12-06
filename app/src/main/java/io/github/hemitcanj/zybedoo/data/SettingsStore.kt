@@ -22,4 +22,9 @@ class SettingsStore(context: Context) {
     var connectPort: String
         get() = prefs.getString("connectPort", "5555") ?: "5555"
         set(value) = prefs.edit().putString("connectPort", value).apply()
+
+    /** 界面风格："miuix"（HyperOS）/ "material"（Material You），默认 miuix。 */
+    var uiMode: String
+        get() = prefs.getString("uiMode", "miuix") ?: "miuix"
+        set(value) = prefs.edit().putString("uiMode", value).apply()
 }
