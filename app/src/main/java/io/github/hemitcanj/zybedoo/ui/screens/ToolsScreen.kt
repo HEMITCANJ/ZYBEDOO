@@ -13,14 +13,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Launch
 import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material.icons.outlined.Terminal
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -31,6 +23,14 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import io.github.hemitcanj.zybedoo.ui.AppViewModel
 import io.github.hemitcanj.zybedoo.ui.IntentJump
+import top.yukonga.miuix.kmp.basic.Button
+import top.yukonga.miuix.kmp.basic.Card
+import top.yukonga.miuix.kmp.basic.HorizontalDivider
+import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.basic.TextButton
+import top.yukonga.miuix.kmp.basic.TextField
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
 fun ToolsScreen(viewModel: AppViewModel) {
@@ -56,8 +56,8 @@ fun ToolsScreen(viewModel: AppViewModel) {
             ) {
                 Text(
                     "直达系统「无线调试」设置页，免去逐级进入开发者选项的查找。",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    style = MiuixTheme.textStyles.footnote2,
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary
                 )
                 Button(
                     onClick = { viewModel.launchIntentUri(IntentJump.WIRELESS_DEBUG_URI) },
@@ -79,19 +79,21 @@ fun ToolsScreen(viewModel: AppViewModel) {
                 Text(
                     "intent:#Intent;component=<应用包名>/com.android.settings.inputmethod." +
                         "InputMethodAndSubtypeEnablerActivity;S.:settings:show_fragment=<组件名>;end",
-                    style = MaterialTheme.typography.bodySmall,
+                    style = MiuixTheme.textStyles.footnote2,
                     fontFamily = FontFamily.Monospace,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary
                 )
-                OutlinedTextField(
-                    pkg, { pkg = it },
-                    label = { Text("应用包名") },
+                TextField(
+                    value = pkg,
+                    onValueChange = { pkg = it },
+                    label = "应用包名",
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
-                OutlinedTextField(
-                    fragment, { fragment = it },
-                    label = { Text("组件 / Fragment 名") },
+                TextField(
+                    value = fragment,
+                    onValueChange = { fragment = it },
+                    label = "组件 / Fragment 名",
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -108,19 +110,19 @@ fun ToolsScreen(viewModel: AppViewModel) {
 
                 HorizontalDivider(Modifier.padding(vertical = 4.dp))
 
-                OutlinedTextField(
-                    rawUri, { rawUri = it },
-                    label = { Text("原始 Intent URI（可选）") },
+                TextField(
+                    value = rawUri,
+                    onValueChange = { rawUri = it },
+                    label = "原始 Intent URI（可选）",
                     minLines = 2,
                     modifier = Modifier.fillMaxWidth()
                 )
-                OutlinedButton(
+                TextButton(
+                    text = "执行原始 Intent",
                     onClick = { viewModel.launchIntentUri(rawUri.trim()) },
                     enabled = rawUri.isNotBlank(),
                     modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text("执行原始 Intent")
-                }
+                )
             }
         }
 
@@ -130,9 +132,10 @@ fun ToolsScreen(viewModel: AppViewModel) {
                 Modifier.padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                OutlinedTextField(
-                    shellCmd, { shellCmd = it },
-                    label = { Text("shell 命令") },
+                TextField(
+                    value = shellCmd,
+                    onValueChange = { shellCmd = it },
+                    label = "shell 命令",
                     minLines = 2,
                     modifier = Modifier.fillMaxWidth()
                 )

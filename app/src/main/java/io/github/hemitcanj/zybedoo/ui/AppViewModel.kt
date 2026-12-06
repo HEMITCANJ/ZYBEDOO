@@ -13,6 +13,7 @@ import io.github.hemitcanj.zybedoo.data.AppInfo
 import io.github.hemitcanj.zybedoo.data.AppRepository
 import io.github.hemitcanj.zybedoo.data.SettingsStore
 import io.github.hemitcanj.zybedoo.data.SystemRepository
+import io.github.hemitcanj.zybedoo.ui.pair.PairingNotifier
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -59,6 +60,19 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     fun clearMessage() {
         message = null
+    }
+
+    /** 通知配对：发送可回复配对码的通知，配对在通知栏直接完成。 */
+    fun startNotificationPairing(host: String, port: String) {
+        val portNum = port.trim().toIntOrNull()
+        if (host.isBlank() || portNum == null) {
+            message = "请先填写主机与配对端口"
+            return
+        }
+        settings.host = host.trim()
+        settings.pairPort = port.trim()
+        PairingNotifier.requestPairingCode(getApplication())
+        message = "已发送配对通知，请在通知栏回复 6 位配对码"
     }
 
     private fun appendOutput(text: String) {

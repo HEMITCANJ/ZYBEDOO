@@ -18,24 +18,24 @@ import androidx.compose.material.icons.outlined.PhoneAndroid
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Terminal
 import androidx.compose.material.icons.outlined.Wifi
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import io.github.hemitcanj.zybedoo.ui.AppViewModel
 import io.github.hemitcanj.zybedoo.ui.IntentJump
+import top.yukonga.miuix.kmp.basic.Button
+import top.yukonga.miuix.kmp.basic.Card
+import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.basic.IconButton
+import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.basic.TextButton
+import top.yukonga.miuix.kmp.basic.TextField
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
 fun ConnectScreen(viewModel: AppViewModel) {
@@ -57,21 +57,24 @@ fun ConnectScreen(viewModel: AppViewModel) {
                 Modifier.padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                OutlinedTextField(
-                    host, { host = it },
-                    label = { Text("主机 IP（本机）") },
+                TextField(
+                    value = host,
+                    onValueChange = { host = it },
+                    label = "主机 IP（本机）",
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
-                OutlinedTextField(
-                    pairPort, { pairPort = it },
-                    label = { Text("配对端口") },
+                TextField(
+                    value = pairPort,
+                    onValueChange = { pairPort = it },
+                    label = "配对端口",
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
-                OutlinedTextField(
-                    pairCode, { pairCode = it },
-                    label = { Text("配对码（6 位）") },
+                TextField(
+                    value = pairCode,
+                    onValueChange = { pairCode = it },
+                    label = "配对码（6 位）",
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -82,6 +85,11 @@ fun ConnectScreen(viewModel: AppViewModel) {
                 ) {
                     Text("配对")
                 }
+                TextButton(
+                    text = "通知配对：在通知栏直接回复配对码",
+                    onClick = { viewModel.startNotificationPairing(host, pairPort) },
+                    modifier = Modifier.fillMaxWidth()
+                )
             }
         }
 
@@ -91,9 +99,10 @@ fun ConnectScreen(viewModel: AppViewModel) {
                 Modifier.padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                OutlinedTextField(
-                    connectPort, { connectPort = it },
-                    label = { Text("连接端口（无线调试主页面）") },
+                TextField(
+                    value = connectPort,
+                    onValueChange = { connectPort = it },
+                    label = "连接端口（无线调试主页面）",
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -105,15 +114,14 @@ fun ConnectScreen(viewModel: AppViewModel) {
                     ) {
                         Text("连接")
                     }
-                    OutlinedButton(
+                    TextButton(
+                        text = "断开全部",
                         onClick = { viewModel.disconnectAll() },
                         enabled = !viewModel.busy,
                         modifier = Modifier.weight(1f)
-                    ) {
-                        Text("断开全部")
-                    }
+                    )
                 }
-                OutlinedButton(
+                Button(
                     onClick = { viewModel.launchIntentUri(IntentJump.WIRELESS_DEBUG_URI) },
                     modifier = Modifier.fillMaxWidth()
                 ) {
@@ -124,7 +132,7 @@ fun ConnectScreen(viewModel: AppViewModel) {
             }
         }
 
-        Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             SectionTitle(Icons.Outlined.Terminal, "设备列表")
             Spacer(Modifier.weight(1f))
             IconButton(onClick = { viewModel.refreshDevices() }) {
@@ -136,29 +144,29 @@ fun ConnectScreen(viewModel: AppViewModel) {
                 if (viewModel.devices.isEmpty()) {
                     Text(
                         "暂无设备。配对并连接成功后点击右上角刷新。",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        style = MiuixTheme.textStyles.footnote2,
+                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary
                     )
                 } else {
                     viewModel.devices.forEach { device ->
                         Row(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
                             Icon(
                                 Icons.Outlined.PhoneAndroid, null,
-                                tint = MaterialTheme.colorScheme.primary
+                                tint = MiuixTheme.colorScheme.primary
                             )
                             Spacer(Modifier.width(8.dp))
                             Column {
                                 Text(
                                     device.serial,
-                                    style = MaterialTheme.typography.bodyMedium
+                                    style = MiuixTheme.textStyles.body2
                                 )
                                 Text(
                                     buildString {
                                         append("状态: ${device.state}")
                                         if (device.model.isNotEmpty()) append(" · ${device.model}")
                                     },
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    style = MiuixTheme.textStyles.footnote2,
+                                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary
                                 )
                             }
                         }
@@ -171,8 +179,8 @@ fun ConnectScreen(viewModel: AppViewModel) {
         Text(
             "提示：无需 Shizuku / Root，应用内置 adb 可直接完成配对与连接。" +
                 "配对码与端口位于「无线调试」页面的「使用配对码配对设备」弹窗中。",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+            style = MiuixTheme.textStyles.footnote2,
+            color = MiuixTheme.colorScheme.onSurfaceVariantSummary
         )
     }
 }
