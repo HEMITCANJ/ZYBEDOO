@@ -15,11 +15,17 @@ import io.github.hemitcanj.zybedoo.data.AppInfo
 import io.github.hemitcanj.zybedoo.data.AppRepository
 import io.github.hemitcanj.zybedoo.data.SettingsStore
 import io.github.hemitcanj.zybedoo.data.SystemRepository
+import io.github.hemitcanj.zybedoo.media.RecentScreenshot
+import io.github.hemitcanj.zybedoo.notify.WirelessDebugListener
+import io.github.hemitcanj.zybedoo.ocr.PairingOcr
 import io.github.hemitcanj.zybedoo.shizuku.ShizukuEngine
 import io.github.hemitcanj.zybedoo.ui.pair.PairingNotifier
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import rikka.shizuku.Shizuku
 
 /** 界面风格（对应 KernelSU Style UI Kit 的两套风格）。 */
@@ -127,27 +133,132 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    /** 请求 Shizuku 授权，成功后激活引擎 AdbApi。 */
+    /**
+     * 检测 Shizuku = 直接发送 API 授权申请（不依赖包名检测），
+     * 适配 Shizuku 的各类分支/发行版（binder 由任意兼容分支提供）。
+     */
     fun requestShizukuPermission() {
         refreshActivation()
-        if (!shizukuInstalled) {
-            message = "未安装 Shizuku，请先安装并启动 Shizuku"
-            return
-        }
-        if (!shizukuRunning) {
-            message = "Shizuku 未运行，请先打开 Shizuku 并启动服务"
-            return
-        }
         if (shizukuGranted) {
             message = "Shizuku 已授权（${ShizukuEngine.ENGINE_NAME}）"
             return
         }
         try {
             ShizukuEngine.requestPermission(shizukuPermissionListener)
-            message = "已请求 Shizuku 授权"
-        } catch (e: Exception) {
-            message = "请求授权失败: ${e.message}"
+            message = if (ShizukuEngine.isRunning()) {
+                "已直接发送 Shizuku API 授权申请，请在弹窗中允许"
+            } else {
+                "已发送 API 申请。若未弹出授权框，请先启动任意 Shizuku 分支的服务"
+            }
+        } catch (e: Throwable) {
+            message = "发送 Shizuku API 申请失败（未检测到可用服务）。请安装并启动任意 Shizuku 分支后重试"
         }
+    }
+
+    // ---------- 自动配对流程 ----------
+
+    /** 校准弹窗（假配对码）是否显示。 */
+    var calibrating by mutableStateOf(false)
+        private set
+
+    /** 自动配对流程的进度提示。 */
+    var pairFlowStep by mutableStateOf<String?>(null)
+        private set
+
+    private var portDetectedAt = 0L
+
+    /** 配对按钮入口：先校准（假配对码记录坐标），再跳转并自动识别。 */
+    fun startAutoPairFlow() {
+        if (busy) return
+        calibrating = true
+        pairFlowStep = "校准中：记录假配对码坐标…"
+    }
+
+    fun cancelCalibration() {
+        calibrating = false
+        pairFlowStep = null
+    }
+
+    /** 校准完成（坐标已记录并持久化）→ 跳转无线调试页开始自动配对。 */
+    fun onCalibrationRecorded(rect: android.graphics.Rect) {
+        settings.pairRegion = rect
+        calibrating = false
+        runPairFlow()
+    }
+
+    private fun runPairFlow() {
+        viewModelScope.launch {
+            WirelessDebugListener.clear()
+            pairFlowStep = "正在跳转无线调试页面…"
+            launchIntentUriInternal(IntentJump.WIRELESS_DEBUG_URI)
+            delay(1200)
+            pairFlowStep = "已跳转。请打开「使用配对码配对设备」弹窗，正在从通知搜索配对端口与本机 IP…"
+            val ep = withTimeoutOrNull(60_000) {
+                WirelessDebugListener.endpoint.first { it != null }
+            }
+            if (ep == null) {
+                pairFlowStep = null
+                message = "未从通知读取到配对端口/本机 IP，请授予「通知读取」权限后重试"
+                return@launch
+            }
+            settings.host = ep.host
+            settings.pairPort = ep.port.toString()
+            portDetectedAt = System.currentTimeMillis()
+            pairFlowStep = "已获取 ${ep.display}。请截取配对码弹窗截图（30 秒内自动识别）…"
+
+            val resolver = getApplication<Application>().contentResolver
+            var bitmap: android.graphics.Bitmap? = null
+            val deadline = System.currentTimeMillis() + 30_000
+            while (bitmap == null && System.currentTimeMillis() < deadline) {
+                bitmap = RecentScreenshot.latestWithinWindow(resolver, portDetectedAt)
+                if (bitmap == null) delay(2000)
+            }
+            if (bitmap == null) {
+                pairFlowStep = null
+                message = "30 秒内未检测到截图，请截取配对码弹窗后重试"
+                return@launch
+            }
+
+            pairFlowStep = "已获取截图，正在 OCR 识别配对码…"
+            val code = PairingOcr.extractCode(bitmap!!, settings.pairRegion)
+            if (code == null) {
+                pairFlowStep = null
+                message = "未能从截图识别配对码，请重新截取弹窗截图"
+                return@launch
+            }
+
+            pairFlowStep = "识别到配对码 $code，正在配对…"
+            val portNum = ep.port
+            val result = withContext(Dispatchers.IO) {
+                adb.startServer()
+                adb.pair(ep.host, portNum, code)
+            }
+            appendOutput(result.output)
+            settings.pairCode = code
+            val ok = result.output.contains("Successfully paired")
+            pairFlowStep = if (ok) "配对成功！点击「启动」完成激活" else null
+            message = if (ok) {
+                "配对成功（${ep.display}），请点击「启动」激活"
+            } else {
+                "配对结果: ${result.output.take(160).ifBlank { "无输出" }}"
+            }
+        }
+    }
+
+    /** 打开系统「通知读取权限」设置页。 */
+    fun openNotificationAccess() {
+        try {
+            val intent = Intent("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS")
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            getApplication<Application>().startActivity(intent)
+        } catch (e: Exception) {
+            message = "无法打开通知读取设置: ${e.message}"
+        }
+    }
+
+    /** 启动按钮：用保存的主机/连接端口建立连接并激活。 */
+    fun quickStart() {
+        connect(settings.host, settings.connectPort)
     }
 
     /** 当前激活引擎为 AdbApi（Shizuku）时命令走 Shizuku，否则走内置 ADB。 */
@@ -347,6 +458,17 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     // ---------- Intent 跳转 ----------
+
+    /** 静默跳转（配对流程内部使用，不覆盖 message）。 */
+    private suspend fun launchIntentUriInternal(uri: String) {
+        try {
+            val intent = Intent.parseUri(uri, Intent.URI_INTENT_SCHEME)
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            getApplication<Application>().startActivity(intent)
+        } catch (e: Exception) {
+            withContext(Dispatchers.IO) { adb.startActivityUri(uri) }
+        }
+    }
 
     /** 优先本地解析 Intent URI 跳转，失败回退 ADB am start。 */
     fun launchIntentUri(uri: String) {

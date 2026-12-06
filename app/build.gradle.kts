@@ -17,8 +17,8 @@ android {
         applicationId = "io.github.hemitcanj.zybedoo"
         minSdk = 26
         targetSdk = 35
-        versionCode = 3
-        versionName = "0.0.2-alpha1"
+        versionCode = 4
+        versionName = "0.0.2-alphaRC"
     }
 
     buildTypes {
@@ -70,4 +70,6 @@ dependencies {
     implementation("dev.rikka.shizuku:api:12.2.0")
     implementation("dev.rikka.shizuku:provider:12.2.0")
     implementation("androidx.compose.material3:material3:1.5.0")
+    // 离线 OCR：内置模型，无需 Google Play Services，适配各机型/平板
+    implementation("com.google.mlkit:text-recognition:16.0.1")
 }
