@@ -8,15 +8,17 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -47,6 +49,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -69,7 +72,6 @@ import top.yukonga.miuix.kmp.basic.Surface
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.basic.TextField
-import top.yukonga.miuix.kmp.overlay.OverlayBottomSheet
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /** 引擎名徽标：配对启动 = "ADB"，Shizuku 启动 = "AdbApi"。 */
@@ -313,7 +315,7 @@ fun ConnectScreen(viewModel: AppViewModel) {
                         EngineBadge("ADB")
                     }
                     Text(
-                        "点击顶部「配对」：自动跳转无线调试页 → 从通知读取配对端口与本机 IP → " +
+                        "点击顶部「配对」：自动跳转无线调试页 → 自动扫描配对端口与本机 IP（mDNS + 通知双路）→ " +
                             "截取配对码弹窗截图（30 秒内自动 OCR）→ 自动完成配对。",
                         style = MiuixTheme.textStyles.footnote2,
                         color = MiuixTheme.colorScheme.onSurfaceVariantSummary
@@ -355,7 +357,7 @@ fun ConnectScreen(viewModel: AppViewModel) {
                         LinearProgressIndicator(Modifier.width(40.dp))
                         Spacer(Modifier.width(8.dp))
                         Text(
-                            "mDNS 扫描 ${PairingScanner.SERVICE_TYPE}",
+                            "自动扫描中 · 打开「使用配对码配对」弹窗即可被发现",
                             style = MiuixTheme.textStyles.footnote2,
                             color = MiuixTheme.colorScheme.onSurfaceVariantSummary
                         )
@@ -435,20 +437,12 @@ fun ConnectScreen(viewModel: AppViewModel) {
                                 singleLine = true,
                                 modifier = Modifier.fillMaxWidth()
                             )
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Button(
-                                    onClick = { viewModel.pair(host, pairPort, pairCode) },
-                                    enabled = !viewModel.busy,
-                                    modifier = Modifier.weight(1f)
-                                ) {
-                                    Text("手动配对")
-                                }
-                                TextButton(
-                                    text = "通知配对",
-                                    onClick = { viewModel.startNotificationPairing(host, pairPort) },
-                                    enabled = !viewModel.busy,
-                                    modifier = Modifier.weight(1f)
-                                )
+                            Button(
+                                onClick = { viewModel.pair(host, pairPort, pairCode) },
+                                enabled = !viewModel.busy,
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text("输入配对码配对")
                             }
                         }
                     }
@@ -608,17 +602,49 @@ fun ConnectScreen(viewModel: AppViewModel) {
             )
         }
 
-        // 启动指南
+        // 启动指南（自绘底部弹层，避免 OverlayBottomSheet 兼容性闪退）
         if (guideOpen) {
-            OverlayBottomSheet(
-                show = true,
-                title = "启动指南",
-                onDismissRequest = { guideOpen = false }
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .background(Color.Black.copy(alpha = 0.45f))
+                    .clickable { guideOpen = false },
+                contentAlignment = Alignment.BottomCenter
             ) {
-                GuideContent(onGrantListener = {
-                    guideOpen = false
-                    viewModel.openNotificationAccess()
-                })
+                Surface(
+                    shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
+                    color = MiuixTheme.colorScheme.surfaceContainerHigh,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .pointerInput(Unit) { detectTapGestures { } }
+                ) {
+                    Column(
+                        Modifier
+                            .fillMaxWidth()
+                            .heightIn(max = 560.dp)
+                            .verticalScroll(rememberScrollState())
+                            .padding(bottom = 24.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Row(
+                            Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp, top = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                "启动指南",
+                                style = MiuixTheme.textStyles.subtitle,
+                                fontWeight = FontWeight.SemiBold,
+                                fontSize = 18.sp
+                            )
+                            Spacer(Modifier.weight(1f))
+                            TextButton(text = "关闭", onClick = { guideOpen = false })
+                        }
+                        GuideContent(onGrantListener = {
+                            guideOpen = false
+                            viewModel.openNotificationAccess()
+                        })
+                    }
+                }
             }
         }
     }
@@ -639,8 +665,8 @@ private fun GuideContent(onGrantListener: () -> Unit) {
         )
         GuideStep(
             "2", "点「配对」自动配对",
-            "点击顶部「配对」按钮：应用先弹出校准窗（假配对码 114514，记录坐标后立即消失），" +
-                "随后自动跳转无线调试页。请点开「使用配对码配对设备」弹窗，应用会从通知自动读取配对端口与本机 IP。"
+            "点击顶部「配对」按钮：应用先弹出校准窗（与真弹窗同款样式、假配对码 114514，记录坐标后立即消失），" +
+                "随后自动跳转无线调试页，并自动扫描配对端口与本机 IP（mDNS + 通知双路）。请点开「使用配对码配对设备」弹窗。"
         )
         GuideStep(
             "3", "截取配对码弹窗",

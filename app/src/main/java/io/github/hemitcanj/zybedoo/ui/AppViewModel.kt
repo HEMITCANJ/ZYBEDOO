@@ -16,6 +16,9 @@ import io.github.hemitcanj.zybedoo.data.AppRepository
 import io.github.hemitcanj.zybedoo.data.SettingsStore
 import io.github.hemitcanj.zybedoo.data.SystemRepository
 import io.github.hemitcanj.zybedoo.media.RecentScreenshot
+import io.github.hemitcanj.zybedoo.mdns.PairingScanner
+import io.github.hemitcanj.zybedoo.mdns.PairingTarget
+import io.github.hemitcanj.zybedoo.notify.DebugEndpoint
 import io.github.hemitcanj.zybedoo.notify.WirelessDebugListener
 import io.github.hemitcanj.zybedoo.ocr.PairingOcr
 import io.github.hemitcanj.zybedoo.shizuku.ShizukuEngine
@@ -23,6 +26,7 @@ import io.github.hemitcanj.zybedoo.ui.pair.PairingNotifier
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
@@ -179,68 +183,90 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         pairFlowStep = null
     }
 
-    /** 校准完成（坐标已记录并持久化）→ 跳转无线调试页开始自动配对。 */
-    fun onCalibrationRecorded(rect: android.graphics.Rect) {
-        settings.pairRegion = rect
+    /** 校准完成（坐标已记录并持久化；坐标无效时沿用已存坐标）→ 跳转并自动扫描配对。 */
+    fun onCalibrationRecorded(rect: android.graphics.Rect?) {
+        if (rect != null && rect.width() > 0 && rect.height() > 0) {
+            settings.pairRegion = rect
+        }
         calibrating = false
         runPairFlow()
     }
 
     private fun runPairFlow() {
         viewModelScope.launch {
-            WirelessDebugListener.clear()
-            pairFlowStep = "正在跳转无线调试页面…"
-            launchIntentUriInternal(IntentJump.WIRELESS_DEBUG_URI)
-            delay(1200)
-            pairFlowStep = "已跳转。请打开「使用配对码配对设备」弹窗，正在从通知搜索配对端口与本机 IP…"
-            val ep = withTimeoutOrNull(60_000) {
-                WirelessDebugListener.endpoint.first { it != null }
-            }
-            if (ep == null) {
-                pairFlowStep = null
-                message = "未从通知读取到配对端口/本机 IP，请授予「通知读取」权限后重试"
-                return@launch
-            }
-            settings.host = ep.host
-            settings.pairPort = ep.port.toString()
-            portDetectedAt = System.currentTimeMillis()
-            pairFlowStep = "已获取 ${ep.display}。请截取配对码弹窗截图（30 秒内自动识别）…"
+            try {
+                WirelessDebugListener.clear()
+                pairFlowStep = "正在跳转无线调试页面…"
+                launchIntentUriInternal(IntentJump.WIRELESS_DEBUG_URI)
+                delay(1200)
+                pairFlowStep = "自动扫描中（mDNS + 通知）…请打开「使用配对码配对设备」弹窗"
 
-            val resolver = getApplication<Application>().contentResolver
-            var bitmap: android.graphics.Bitmap? = null
-            val deadline = System.currentTimeMillis() + 30_000
-            while (bitmap == null && System.currentTimeMillis() < deadline) {
-                bitmap = RecentScreenshot.latestWithinWindow(resolver, portDetectedAt)
-                if (bitmap == null) delay(2000)
-            }
-            if (bitmap == null) {
-                pairFlowStep = null
-                message = "30 秒内未检测到截图，请截取配对码弹窗后重试"
-                return@launch
-            }
+                // 双路自动扫描：mDNS 发现与通知提取，谁先到用谁
+                val mdns = kotlinx.coroutines.flow.MutableStateFlow<PairingTarget?>(null)
+                val scanner = PairingScanner(getApplication()) { list ->
+                    mdns.value = list.firstOrNull()
+                }
+                scanner.start()
+                val ep = try {
+                    withTimeoutOrNull(45_000) {
+                        kotlinx.coroutines.flow.merge(
+                            mdns.mapNotNull { t ->
+                                t?.let { DebugEndpoint(it.host, it.port) }
+                            },
+                            WirelessDebugListener.endpoint.mapNotNull { it }
+                        ).first()
+                    }
+                } finally {
+                    scanner.stop()
+                }
+                if (ep == null) {
+                    pairFlowStep = null
+                    message = "45 秒内未扫描到配对端口。请打开配对码弹窗，或授予「通知读取」权限后重试"
+                    return@launch
+                }
+                settings.host = ep.host
+                settings.pairPort = ep.port.toString()
+                portDetectedAt = System.currentTimeMillis()
+                pairFlowStep = "已扫描到 ${ep.display}。请截取配对码弹窗截图（30 秒内自动识别）…"
 
-            pairFlowStep = "已获取截图，正在 OCR 识别配对码…"
-            val code = PairingOcr.extractCode(bitmap!!, settings.pairRegion)
-            if (code == null) {
-                pairFlowStep = null
-                message = "未能从截图识别配对码，请重新截取弹窗截图"
-                return@launch
-            }
+                val resolver = getApplication<Application>().contentResolver
+                var bitmap: android.graphics.Bitmap? = null
+                val deadline = System.currentTimeMillis() + 30_000
+                while (bitmap == null && System.currentTimeMillis() < deadline) {
+                    bitmap = RecentScreenshot.latestWithinWindow(resolver, portDetectedAt)
+                    if (bitmap == null) delay(2000)
+                }
+                if (bitmap == null) {
+                    pairFlowStep = null
+                    message = "30 秒内未检测到截图，请截取配对码弹窗后重试"
+                    return@launch
+                }
 
-            pairFlowStep = "识别到配对码 $code，正在配对…"
-            val portNum = ep.port
-            val result = withContext(Dispatchers.IO) {
-                adb.startServer()
-                adb.pair(ep.host, portNum, code)
-            }
-            appendOutput(result.output)
-            settings.pairCode = code
-            val ok = result.output.contains("Successfully paired")
-            pairFlowStep = if (ok) "配对成功！点击「启动」完成激活" else null
-            message = if (ok) {
-                "配对成功（${ep.display}），请点击「启动」激活"
-            } else {
-                "配对结果: ${result.output.take(160).ifBlank { "无输出" }}"
+                pairFlowStep = "已获取截图，正在 OCR 识别配对码…"
+                val code = PairingOcr.extractCode(bitmap!!, settings.pairRegion)
+                if (code == null) {
+                    pairFlowStep = null
+                    message = "未能从截图识别配对码，请重新截取弹窗截图"
+                    return@launch
+                }
+
+                pairFlowStep = "识别到配对码 $code，正在配对…"
+                val result = withContext(Dispatchers.IO) {
+                    adb.startServer()
+                    adb.pair(ep.host, ep.port, code)
+                }
+                appendOutput(result.output)
+                settings.pairCode = code
+                val ok = result.output.contains("Successfully paired")
+                pairFlowStep = if (ok) "配对成功！点击「启动」完成激活" else null
+                message = if (ok) {
+                    "配对成功（${ep.display}），请点击「启动」激活"
+                } else {
+                    "配对结果: ${result.output.take(160).ifBlank { "无输出" }}"
+                }
+            } catch (e: Throwable) {
+                pairFlowStep = null
+                message = "配对流程出错: ${e.message}"
             }
         }
     }

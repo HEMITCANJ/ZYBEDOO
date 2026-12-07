@@ -291,7 +291,7 @@ fun ConnectScreenMaterial(viewModel: AppViewModel) {
                         M3EngineBadge("ADB")
                     }
                     Text(
-                        "点击顶部「配对」：自动跳转无线调试页 → 从通知读取配对端口与本机 IP → " +
+                        "点击顶部「配对」：自动跳转无线调试页 → 自动扫描配对端口与本机 IP（mDNS + 通知双路）→ " +
                             "截取配对码弹窗截图（30 秒内自动 OCR）→ 自动完成配对。",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -330,7 +330,7 @@ fun ConnectScreenMaterial(viewModel: AppViewModel) {
                         LinearProgressIndicator(Modifier.width(40.dp))
                         Spacer(Modifier.width(8.dp))
                         Text(
-                            "mDNS 扫描 ${PairingScanner.SERVICE_TYPE}",
+                            "自动扫描中 · 打开「使用配对码配对」弹窗即可被发现",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -411,21 +411,12 @@ fun ConnectScreenMaterial(viewModel: AppViewModel) {
                                 singleLine = true,
                                 modifier = Modifier.fillMaxWidth()
                             )
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Button(
-                                    onClick = { viewModel.pair(host, pairPort, pairCode) },
-                                    enabled = !viewModel.busy,
-                                    modifier = Modifier.weight(1f)
-                                ) {
-                                    Text("手动配对")
-                                }
-                                FilledTonalButton(
-                                    onClick = { viewModel.startNotificationPairing(host, pairPort) },
-                                    enabled = !viewModel.busy,
-                                    modifier = Modifier.weight(1f)
-                                ) {
-                                    Text("通知配对")
-                                }
+                            Button(
+                                onClick = { viewModel.pair(host, pairPort, pairCode) },
+                                enabled = !viewModel.busy,
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text("输入配对码配对")
                             }
                         }
                     }
@@ -593,6 +584,7 @@ fun ConnectScreenMaterial(viewModel: AppViewModel) {
                 Column(
                     Modifier
                         .fillMaxWidth()
+                        .verticalScroll(rememberScrollState())
                         .padding(horizontal = 20.dp, vertical = 8.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
@@ -607,8 +599,8 @@ fun ConnectScreenMaterial(viewModel: AppViewModel) {
                     )
                     M3GuideStep(
                         "2", "点「配对」自动配对",
-                        "点击顶部「配对」按钮：应用先弹出校准窗（假配对码 114514，记录坐标后立即消失），" +
-                            "随后自动跳转无线调试页。请点开「使用配对码配对设备」弹窗，应用会从通知自动读取配对端口与本机 IP。"
+                        "点击顶部「配对」按钮：应用先弹出校准窗（与真弹窗同款样式、假配对码 114514，记录坐标后立即消失），" +
+                            "随后自动跳转无线调试页，并自动扫描配对端口与本机 IP（mDNS + 通知双路）。请点开「使用配对码配对设备」弹窗。"
                     )
                     M3GuideStep(
                         "3", "截取配对码弹窗",
