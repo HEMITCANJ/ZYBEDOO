@@ -1,10 +1,8 @@
 package io.github.hemitcanj.zybedoo.shizuku
 
 import android.content.Context
-import android.content.Intent
 import android.content.pm.PackageManager
 import io.github.hemitcanj.zybedoo.adb.AdbManager
-import io.github.hemitcanj.zybedoo.shizuku.ShizukuEngine.Companion.SHIZUKU_PACKAGE
 import java.io.File
 
 /**
@@ -21,8 +19,9 @@ class ShizukuServerManager(
     companion object {
         private const val DEVICE_DEX_PATH = "/data/local/tmp/zybedoo_shizuku.dex"
         private const val SERVER_CLASS = "sh.rikka.shizuku.server.ShizukuService"
+        private const val SHIZUKU_PKG = "moe.shizuku.privileged.api"
         private const val START_SCRIPT =
-            "/sdcard/Android/data/$SHIZUKU_PACKAGE/files/start.sh"
+            "/sdcard/Android/data/$SHIZUKU_PKG/files/start.sh"
     }
 
     /** 尝试启动 Shizuku 服务端。优先使用内置 DEX，回退到已安装 Shizuku App 的启动脚本。 */
@@ -44,7 +43,7 @@ class ShizukuServerManager(
         // 方式二：已安装 Shizuku App 的启动脚本
         try {
             val installed = context.packageManager.getPackageInfo(
-                SHIZUKU_PACKAGE, PackageManager.GET_META_DATA
+                SHIZUKU_PKG, PackageManager.GET_META_DATA
             ) != null
             if (installed) {
                 val result = adb.shell("sh $START_SCRIPT")
