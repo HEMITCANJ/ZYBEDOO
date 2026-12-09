@@ -58,6 +58,7 @@ import androidx.core.content.ContextCompat
 import io.github.hemitcanj.zybedoo.mdns.PairingScanner
 import io.github.hemitcanj.zybedoo.mdns.PairingTarget
 import io.github.hemitcanj.zybedoo.notify.WirelessDebugListener
+import io.github.hemitcanj.zybedoo.shizuku.PermissionDialog
 import io.github.hemitcanj.zybedoo.shizuku.ShizukuEngine
 import io.github.hemitcanj.zybedoo.ui.AppViewModel
 import io.github.hemitcanj.zybedoo.ui.IntentJump
@@ -112,6 +113,24 @@ private fun ActivationStatusCard(
             .clip(RoundedCornerShape(20.dp))
             .background(brush)
     ) {
+        // 渐变光泽层（miuix 卡片微光效果）
+        Box(
+            Modifier
+                .matchParentSize()
+                .background(
+                    Brush.linearGradient(
+                        colors = listOf(
+                            Color.White.copy(alpha = 0.14f),
+                            Color.Transparent,
+                            Color.White.copy(alpha = 0.06f)
+                        ),
+                        start = androidx.compose.ui.geometry.Offset(0f, 0f),
+                        end = androidx.compose.ui.geometry.Offset(
+                            Float.POSITIVE_INFINITY, Float.POSITIVE_INFINITY
+                        )
+                    )
+                )
+        )
         Box(
             Modifier.fillMaxSize().offset(24.dp, 26.dp),
             contentAlignment = Alignment.BottomEnd
@@ -518,6 +537,20 @@ fun ConnectScreen(viewModel: AppViewModel) {
                             "未激活"
                         }
                     )
+                    viewModel.serverStatus?.let { status ->
+                        Text(
+                            status,
+                            style = MiuixTheme.textStyles.footnote2,
+                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary
+                        )
+                    }
+                    Button(
+                        onClick = { viewModel.startShizukuServer() },
+                        enabled = !viewModel.busy,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("启动 Shizuku 服务端（给其他应用授权）")
+                    }
                     Button(
                         onClick = { viewModel.requestShizukuPermission() },
                         enabled = !viewModel.busy,
@@ -599,6 +632,14 @@ fun ConnectScreen(viewModel: AppViewModel) {
             CalibrationDialog(
                 onRecorded = { rect -> viewModel.onCalibrationRecorded(rect) },
                 onDismiss = { viewModel.cancelCalibration() }
+            )
+        }
+
+        // 其他应用 Shizuku 权限请求弹窗
+        viewModel.pendingPermission?.let { req ->
+            PermissionDialog(
+                packageName = req.packageName,
+                onChoice = { choice -> viewModel.handlePermissionChoice(choice) }
             )
         }
 

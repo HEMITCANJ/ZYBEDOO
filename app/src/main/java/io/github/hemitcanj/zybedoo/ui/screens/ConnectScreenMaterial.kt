@@ -57,6 +57,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
@@ -66,6 +67,7 @@ import androidx.core.content.ContextCompat
 import io.github.hemitcanj.zybedoo.mdns.PairingScanner
 import io.github.hemitcanj.zybedoo.mdns.PairingTarget
 import io.github.hemitcanj.zybedoo.notify.WirelessDebugListener
+import io.github.hemitcanj.zybedoo.shizuku.PermissionDialog
 import io.github.hemitcanj.zybedoo.shizuku.ShizukuEngine
 import io.github.hemitcanj.zybedoo.ui.AppViewModel
 import io.github.hemitcanj.zybedoo.ui.IntentJump
@@ -92,6 +94,22 @@ private fun M3ActivationStatusCard(
             .clip(RoundedCornerShape(20.dp))
             .background(brush)
     ) {
+        // 渐变光泽层
+        Box(
+            Modifier
+                .matchParentSize()
+                .background(
+                    Brush.linearGradient(
+                        colors = listOf(
+                            Color.White.copy(alpha = 0.14f),
+                            Color.Transparent,
+                            Color.White.copy(alpha = 0.06f)
+                        ),
+                        start = Offset(0f, 0f),
+                        end = Offset(Float.POSITIVE_INFINITY, Float.POSITIVE_INFINITY)
+                    )
+                )
+        )
         Column(Modifier.fillMaxWidth().padding(18.dp, 16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(
@@ -494,6 +512,20 @@ fun ConnectScreenMaterial(viewModel: AppViewModel) {
                             "未激活"
                         }
                     )
+                    viewModel.serverStatus?.let { status ->
+                        Text(
+                            status,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Button(
+                        onClick = { viewModel.startShizukuServer() },
+                        enabled = !viewModel.busy,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("启动 Shizuku 服务端（给其他应用授权）")
+                    }
                     Button(
                         onClick = { viewModel.requestShizukuPermission() },
                         enabled = !viewModel.busy,
@@ -575,6 +607,14 @@ fun ConnectScreenMaterial(viewModel: AppViewModel) {
             CalibrationDialog(
                 onRecorded = { rect -> viewModel.onCalibrationRecorded(rect) },
                 onDismiss = { viewModel.cancelCalibration() }
+            )
+        }
+
+        // 其他应用 Shizuku 权限请求弹窗
+        viewModel.pendingPermission?.let { req ->
+            PermissionDialog(
+                packageName = req.packageName,
+                onChoice = { choice -> viewModel.handlePermissionChoice(choice) }
             )
         }
 

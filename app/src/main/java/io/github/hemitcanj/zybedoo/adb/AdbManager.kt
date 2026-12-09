@@ -62,4 +62,7 @@ class AdbManager(context: Context) {
 
     fun startActivityUri(uri: String): AdbResult =
         engine.execute("shell", "am", "start", "-a", "android.intent.action.VIEW", "-d", uri)
+
+    fun pushFile(localPath: String, remotePath: String): AdbResult =
+        engine.execute("push", localPath, remotePath)
 }

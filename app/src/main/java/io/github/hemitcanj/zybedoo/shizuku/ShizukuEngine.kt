@@ -87,4 +87,33 @@ object ShizukuEngine {
 
     fun startActivityUri(uri: String): AdbResult =
         exec("am start -a android.intent.action.VIEW -d '$uri'")
+
+    // ---------- Binder 生命周期监听（修复 binder 响应） ----------
+
+    private val binderReceivedListeners = mutableListOf<() -> Unit>()
+    private val binderDeadListeners = mutableListOf<() -> Unit>()
+    private var listenersRegistered = false
+
+    /** 注册 binder 接收/断开监听，确保服务端重启后自动重连。 */
+    fun addLifecycleListeners(onReceived: () -> Unit, onDead: () -> Unit) {
+        binderReceivedListeners.add(onReceived)
+        binderDeadListeners.add(onDead)
+        if (listenersRegistered) return
+        listenersRegistered = true
+        try {
+            Shizuku.addBinderReceivedListener {
+                binderReceivedListeners.forEach { it() }
+            }
+            Shizuku.addBinderDeadListener {
+                binderDeadListeners.forEach { it() }
+            }
+        } catch (_: Throwable) {
+            // API 不可用时忽略
+        }
+    }
+
+    fun removeLifecycleListeners(onReceived: () -> Unit, onDead: () -> Unit) {
+        binderReceivedListeners.remove(onReceived)
+        binderDeadListeners.remove(onDead)
+    }
 }

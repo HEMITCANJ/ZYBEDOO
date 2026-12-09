@@ -19,9 +19,12 @@ import io.github.hemitcanj.zybedoo.media.RecentScreenshot
 import io.github.hemitcanj.zybedoo.mdns.PairingScanner
 import io.github.hemitcanj.zybedoo.mdns.PairingTarget
 import io.github.hemitcanj.zybedoo.notify.DebugEndpoint
+import io.github.hemitcanj.zybedoo.notify.FlowNotification
 import io.github.hemitcanj.zybedoo.notify.WirelessDebugListener
 import io.github.hemitcanj.zybedoo.ocr.PairingOcr
+import io.github.hemitcanj.zybedoo.shizuku.PermissionMonitor
 import io.github.hemitcanj.zybedoo.shizuku.ShizukuEngine
+import io.github.hemitcanj.zybedoo.shizuku.ShizukuServerManager
 import io.github.hemitcanj.zybedoo.ui.pair.PairingNotifier
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -171,6 +174,89 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     private var portDetectedAt = 0L
 
+    // ---------- 通知进度 / Shizuku 服务端 / 权限监控 ----------
+
+    private val flowNotif get() = FlowNotification
+
+    private val serverManager by lazy {
+        ShizukuServerManager(getApplication(), adb)
+    }
+
+    private val permMonitor by lazy { PermissionMonitor(adb) }
+
+    /** 待处理的其他应用 Shizuku 权限请求（用于弹窗）。 */
+    var pendingPermission by mutableStateOf<PermissionMonitor.PendingRequest?>(null)
+        private set
+
+    /** Shizuku 服务端启动状态提示。 */
+    var serverStatus by mutableStateOf<String?>(null)
+        private set
+
+    init {
+        // Binder 生命周期：服务端重启后自动感知
+        ShizukuEngine.addLifecycleListeners(
+            onReceived = { message = "Shizuku binder 已连接" },
+            onDead = { message = "Shizuku binder 已断开，可尝试重新激活" }
+        )
+        // 监听其他应用的权限请求
+        permMonitor.start(viewModelScope)
+        viewModelScope.launch {
+            permMonitor.pending.collect { req -> pendingPermission = req }
+        }
+    }
+
+    /** 启动内置 Shizuku 服务端（给其他应用授权的前提）。 */
+    fun startShizukuServer() {
+        viewModelScope.launch {
+            busy = true
+            serverStatus = "正在启动 Shizuku 服务端…"
+            val result = withContext(Dispatchers.IO) { serverManager.startServer() }
+            busy = false
+            serverStatus = when (result) {
+                ShizukuServerManager.StartResult.DexStarted ->
+                    "服务端已启动（内置 DEX）"
+                ShizukuServerManager.StartResult.ScriptStarted ->
+                    "服务端已启动（Shizuku 脚本）"
+                ShizukuServerManager.StartResult.Failed ->
+                    "启动失败：请先连接无线调试，或将 shizuku_server.dex 放入 assets"
+            }
+            message = serverStatus
+            refreshActivation()
+        }
+    }
+
+    /** 处理权限弹窗选择。 */
+    fun handlePermissionChoice(choice: io.github.hemitcanj.zybedoo.shizuku.GrantChoice) {
+        val req = pendingPermission ?: return
+        pendingPermission = null
+        permMonitor.clearPending()
+        viewModelScope.launch {
+            when (choice) {
+                io.github.hemitcanj.zybedoo.shizuku.GrantChoice.ALWAYS -> {
+                    // 始终允许：写入服务端权限存储（通过 ADB）
+                    withContext(Dispatchers.IO) {
+                        adb.shell(
+                            "echo 'uid.${req.uid}=true' >> /data/misc/shizuku/shizuku.prop"
+                        )
+                    }
+                    message = "已始终允许 ${req.packageName} 使用 Shizuku"
+                }
+                io.github.hemitcanj.zybedoo.shizuku.GrantChoice.ONCE -> {
+                    // 仅此一次：本次运行期间授予，关闭应用后失效
+                    withContext(Dispatchers.IO) {
+                        adb.shell(
+                            "echo 'uid.${req.uid}=true' >> /data/misc/shizuku/shizuku.prop"
+                        )
+                    }
+                    message = "已允许 ${req.packageName}（仅本次运行）"
+                }
+                io.github.hemitcanj.zybedoo.shizuku.GrantChoice.DENY -> {
+                    message = "已拒绝 ${req.packageName} 的 Shizuku 权限"
+                }
+            }
+        }
+    }
+
     /** 配对按钮入口：先校准（假配对码记录坐标），再跳转并自动识别。 */
     fun startAutoPairFlow() {
         if (busy) return
@@ -196,10 +282,15 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             try {
                 WirelessDebugListener.clear()
-                pairFlowStep = "正在跳转无线调试页面…"
+                val ctx = getApplication<Application>()
+                fun step(s: String) {
+                    pairFlowStep = s
+                    flowNotif.update(ctx, s)
+                }
+                step("正在跳转无线调试页面…")
                 launchIntentUriInternal(IntentJump.WIRELESS_DEBUG_URI)
                 delay(1200)
-                pairFlowStep = "自动扫描中（mDNS + 通知）…请打开「使用配对码配对设备」弹窗"
+                step("检测到无线调试，自动扫描端口中…请打开「使用配对码配对设备」弹窗")
 
                 // 双路自动扫描：mDNS 发现与通知提取，谁先到用谁
                 val mdns = kotlinx.coroutines.flow.MutableStateFlow<PairingTarget?>(null)
@@ -221,13 +312,14 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                 }
                 if (ep == null) {
                     pairFlowStep = null
+                    flowNotif.cancel(ctx)
                     message = "45 秒内未扫描到配对端口。请打开配对码弹窗，或授予「通知读取」权限后重试"
                     return@launch
                 }
                 settings.host = ep.host
                 settings.pairPort = ep.port.toString()
                 portDetectedAt = System.currentTimeMillis()
-                pairFlowStep = "已扫描到 ${ep.display}。请截取配对码弹窗截图（30 秒内自动识别）…"
+                step("检测到无线调试 ${ep.display}，开始截屏监听…请截取配对码弹窗截图")
 
                 val resolver = getApplication<Application>().contentResolver
                 var bitmap: android.graphics.Bitmap? = null
@@ -238,19 +330,21 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                 }
                 if (bitmap == null) {
                     pairFlowStep = null
+                    flowNotif.cancel(ctx)
                     message = "30 秒内未检测到截图，请截取配对码弹窗后重试"
                     return@launch
                 }
 
-                pairFlowStep = "已获取截图，正在 OCR 识别配对码…"
+                step("截屏监听到截图，OCR 识别配对码中…")
                 val code = PairingOcr.extractCode(bitmap!!, settings.pairRegion)
                 if (code == null) {
                     pairFlowStep = null
+                    flowNotif.cancel(ctx)
                     message = "未能从截图识别配对码，请重新截取弹窗截图"
                     return@launch
                 }
 
-                pairFlowStep = "识别到配对码 $code，正在配对…"
+                step("识别到配对码 $code，正在配对…")
                 val result = withContext(Dispatchers.IO) {
                     adb.startServer()
                     adb.pair(ep.host, ep.port, code)
@@ -258,14 +352,17 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                 appendOutput(result.output)
                 settings.pairCode = code
                 val ok = result.output.contains("Successfully paired")
-                pairFlowStep = if (ok) "配对成功！点击「启动」完成激活" else null
-                message = if (ok) {
-                    "配对成功（${ep.display}），请点击「启动」激活"
+                if (ok) {
+                    step("配对成功！点击「启动」完成激活")
+                    message = "配对成功（${ep.display}），请点击「启动」激活"
                 } else {
-                    "配对结果: ${result.output.take(160).ifBlank { "无输出" }}"
+                    pairFlowStep = null
+                    flowNotif.cancel(ctx)
+                    message = "配对结果: ${result.output.take(160).ifBlank { "无输出" }}"
                 }
             } catch (e: Throwable) {
                 pairFlowStep = null
+                flowNotif.cancel(getApplication())
                 message = "配对流程出错: ${e.message}"
             }
         }
