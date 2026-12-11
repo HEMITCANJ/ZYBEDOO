@@ -26,12 +26,12 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         requestNotificationPermissionIfNeeded()
-        val vm: AppViewModel = viewModel()
-        // 注入媒体权限门：点「配对」时请求截图读取权限
-        vm.mediaPermissionGate = { requestMediaPermissionIfNeeded() }
         setContent {
-            AppTheme(uiMode = vm.uiMode) {
-                RootScreen(vm)
+            val viewModel: AppViewModel = viewModel()
+            // 注入媒体权限门：点「配对」时请求截图读取权限
+            viewModel.mediaPermissionGate = { requestMediaPermissionIfNeeded() }
+            AppTheme(uiMode = viewModel.uiMode) {
+                RootScreen(viewModel)
             }
         }
     }

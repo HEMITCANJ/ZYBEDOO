@@ -208,6 +208,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     override fun onCleared() {
+        ShizukuEngine.removePermissionListener(shizukuPermissionListener)
         super.onCleared()
         ShizukuEngine.removeLifecycleListeners(binderOnReceived, binderOnDead)
         permMonitor.stop()
@@ -454,11 +455,6 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     fun clearMessage() {
         message = null
-    }
-
-    override fun onCleared() {
-        ShizukuEngine.removePermissionListener(shizukuPermissionListener)
-        super.onCleared()
     }
 
     /** 通知配对：发送可回复配对码的通知，配对在通知栏直接完成。 */
