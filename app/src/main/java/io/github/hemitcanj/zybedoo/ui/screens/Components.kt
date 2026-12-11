@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -25,9 +26,15 @@ import top.yukonga.miuix.kmp.basic.Surface
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
-/** 10dp 液态玻璃边框：半透明白色渐变高光，模拟液态玻璃质感。 */
-fun Modifier.liquidGlassBorder(shape: RoundedCornerShape = RoundedCornerShape(20.dp)): Modifier =
-    this
+/** 是否启用「液态玻璃」分支风格（Miuix + 液态玻璃层）。 */
+val LocalGlassMode = staticCompositionLocalOf { false }
+
+/** 10dp 液态玻璃边框：半透明白色渐变高光，模拟液态玻璃质感。
+ *  仅在「液态玻璃」分支风格下生效；原版 Miuix 风格保持干净无边框。 */
+@Composable
+fun Modifier.liquidGlassBorder(shape: RoundedCornerShape = RoundedCornerShape(20.dp)): Modifier {
+    if (!LocalGlassMode.current) return this
+    return this
         .clip(shape)
         .border(
             width = 10.dp,
@@ -42,6 +49,7 @@ fun Modifier.liquidGlassBorder(shape: RoundedCornerShape = RoundedCornerShape(20
             ),
             shape = shape
         )
+}
 
 @Composable
 fun SectionTitle(icon: ImageVector, title: String) {

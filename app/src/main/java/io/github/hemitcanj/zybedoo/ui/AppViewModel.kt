@@ -35,10 +35,11 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import rikka.shizuku.Shizuku
 
-/** 界面风格（对应 KernelSU Style UI Kit 的两套风格）。 */
+/** 界面风格（对应 KernelSU Style UI Kit 的两套风格 + 液态玻璃分支）。 */
 object UiMode {
     const val MIUIX = "miuix"
     const val MATERIAL = "material"
+    const val GLASS = "glass"
 }
 
 /** Intent URI 构造：一键跳转无线调试 + 自定义 Fragment 跳转。 */

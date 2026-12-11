@@ -55,11 +55,17 @@ object PairingOcr {
 
     /** 从识别文本中提取 6 位数字配对码（容忍空格/换行分隔）。 */
     private fun findCode(text: String): String? {
-        val compact = text.replace(Regex("[\\s\\-]"), "")
-        Regex("\\d{6}").find(compact)?.let { return it.value }
+        // 连续 6 位数字；前后不能是数字/小数点/冒号/连字符，
+        // 避免把 IP（192.168.0.100）、时间、端口误判为配对码（曾导致 Wrong password）
+        Regex("(?<![\\d.:\\-])\\d{6}(?![\\d.:\\-])").find(text)?.let { return it.value }
         // 分散识别（如 1 1 4 5 1 4）拼接
-        val digits = text.filter { it.isDigit() }
-        if (digits.length >= 6) return digits.take(6)
+        Regex("\\d(?:\\s+\\d){5}").find(text)?.let { m ->
+            return m.value.filter { it.isDigit() }
+        }
+        // 分组识别（如 114 514）
+        Regex("(?<![\\d.])\\d{3}\\s+\\d{3}(?![\\d.])").find(text)?.let { m ->
+            return m.value.filter { it.isDigit() }
+        }
         return null
     }
 }

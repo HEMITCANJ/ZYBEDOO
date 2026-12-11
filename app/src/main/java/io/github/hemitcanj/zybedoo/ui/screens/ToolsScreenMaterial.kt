@@ -59,7 +59,7 @@ fun ToolsScreenMaterial(viewModel: AppViewModel) {
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Text(
-                    "两套风格全部内置：Miuix（HyperOS 卡片风格）与 Material You（Material 3 动态取色）。",
+                    "三套风格内置：Miuix（HyperOS 卡片）、Miuix 液态玻璃（玻璃质感分支）、Material You（M3 动态取色）。",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -68,23 +68,34 @@ fun ToolsScreenMaterial(viewModel: AppViewModel) {
                         Button(
                             onClick = { viewModel.switchUiMode(UiMode.MIUIX) },
                             modifier = Modifier.weight(1f)
-                        ) { Text("Miuix 风格（当前）") }
+                        ) { Text("Miuix（当前）") }
                     } else {
                         OutlinedButton(
                             onClick = { viewModel.switchUiMode(UiMode.MIUIX) },
                             modifier = Modifier.weight(1f)
-                        ) { Text("Miuix 风格") }
+                        ) { Text("Miuix") }
+                    }
+                    if (viewModel.uiMode == UiMode.GLASS) {
+                        Button(
+                            onClick = { viewModel.switchUiMode(UiMode.GLASS) },
+                            modifier = Modifier.weight(1f)
+                        ) { Text("玻璃（当前）") }
+                    } else {
+                        OutlinedButton(
+                            onClick = { viewModel.switchUiMode(UiMode.GLASS) },
+                            modifier = Modifier.weight(1f)
+                        ) { Text("液态玻璃") }
                     }
                     if (viewModel.uiMode == UiMode.MATERIAL) {
                         Button(
                             onClick = { viewModel.switchUiMode(UiMode.MATERIAL) },
                             modifier = Modifier.weight(1f)
-                        ) { Text("Material 风格（当前）") }
+                        ) { Text("Material（当前）") }
                     } else {
                         OutlinedButton(
                             onClick = { viewModel.switchUiMode(UiMode.MATERIAL) },
                             modifier = Modifier.weight(1f)
-                        ) { Text("Material 风格") }
+                        ) { Text("Material") }
                     }
                 }
             }

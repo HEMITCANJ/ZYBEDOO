@@ -290,8 +290,8 @@ fun ConnectScreenMaterial(viewModel: AppViewModel) {
                 }
             }
 
-            // ---------- 激活方式一：通知配对（ADB） ----------
-            M3SectionTitle(Icons.Outlined.Link, "激活方式一 · 通知配对")
+            // ---------- 激活方式一：配对码配对（ADB） ----------
+            M3SectionTitle(Icons.Outlined.Link, "激活方式一 · 配对码配对（ADB）")
             Card(Modifier.fillMaxWidth()) {
                 Column(
                     Modifier.padding(16.dp),

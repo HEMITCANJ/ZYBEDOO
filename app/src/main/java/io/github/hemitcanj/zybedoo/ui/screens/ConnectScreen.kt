@@ -108,24 +108,31 @@ private fun ActivationStatusCard(
     }
     val onGradient = Color.White
 
+    // 液态玻璃分支才叠玻璃高光边框；原版 Miuix 保持干净
+    val glassRim = if (LocalGlassMode.current) {
+        Modifier.border(
+            width = 10.dp,
+            brush = Brush.linearGradient(
+                listOf(
+                    Color.White.copy(alpha = 0.70f),
+                    Color.White.copy(alpha = 0.18f),
+                    Color.White.copy(alpha = 0.50f),
+                    Color.White.copy(alpha = 0.12f),
+                    Color.White.copy(alpha = 0.60f)
+                )
+            ),
+            shape = RoundedCornerShape(20.dp)
+        )
+    } else {
+        Modifier
+    }
+
     Box(
         Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(20.dp))
             .background(brush)
-            .border(
-                width = 10.dp,
-                brush = Brush.linearGradient(
-                    listOf(
-                        Color.White.copy(alpha = 0.70f),
-                        Color.White.copy(alpha = 0.18f),
-                        Color.White.copy(alpha = 0.50f),
-                        Color.White.copy(alpha = 0.12f),
-                        Color.White.copy(alpha = 0.60f)
-                    )
-                ),
-                shape = RoundedCornerShape(20.dp)
-            )
+            .then(glassRim)
     ) {
         // 渐变光泽层（miuix 卡片微光效果）
         Box(
@@ -145,15 +152,16 @@ private fun ActivationStatusCard(
                     )
                 )
         )
+        // 水印图标置于右上，避免与底部按钮行重叠
         Box(
-            Modifier.fillMaxSize().offset(24.dp, 26.dp),
-            contentAlignment = Alignment.BottomEnd
+            Modifier.fillMaxSize(),
+            contentAlignment = Alignment.TopEnd
         ) {
             Icon(
                 if (active) Icons.Rounded.CheckCircleOutline else Icons.Rounded.Cancel,
                 null,
                 tint = Color.White.copy(alpha = 0.16f),
-                modifier = Modifier.size(110.dp)
+                modifier = Modifier.padding(top = 12.dp, end = 20.dp).size(84.dp)
             )
         }
         Column(Modifier.fillMaxWidth().padding(18.dp, 16.dp)) {
@@ -329,8 +337,8 @@ fun ConnectScreen(viewModel: AppViewModel) {
                 }
             }
 
-            // ---------- 激活方式一：通知配对（ADB） ----------
-            SectionTitle(Icons.Outlined.Link, "激活方式一 · 通知配对")
+            // ---------- 激活方式一：配对码配对（ADB） ----------
+            SectionTitle(Icons.Outlined.Link, "激活方式一 · 配对码配对（ADB）")
             Card(Modifier.fillMaxWidth().liquidGlassBorder()) {
                 Column(
                     Modifier.padding(16.dp),

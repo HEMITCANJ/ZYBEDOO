@@ -58,7 +58,7 @@ fun ToolsScreen(viewModel: AppViewModel) {
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Text(
-                    "两套风格全部内置：Miuix（HyperOS 卡片风格）与 Material You（Material 3 动态取色）。",
+                    "三套风格内置：Miuix（HyperOS 卡片）、Miuix 液态玻璃（玻璃质感分支）、Material You（M3 动态取色）。",
                     style = MiuixTheme.textStyles.footnote2,
                     color = MiuixTheme.colorScheme.onSurfaceVariantSummary
                 )
@@ -68,14 +68,21 @@ fun ToolsScreen(viewModel: AppViewModel) {
                         enabled = viewModel.uiMode != UiMode.MIUIX,
                         modifier = Modifier.weight(1f)
                     ) {
-                        Text(if (viewModel.uiMode == UiMode.MIUIX) "Miuix 风格（当前）" else "Miuix 风格")
+                        Text(if (viewModel.uiMode == UiMode.MIUIX) "Miuix（当前）" else "Miuix")
+                    }
+                    Button(
+                        onClick = { viewModel.switchUiMode(UiMode.GLASS) },
+                        enabled = viewModel.uiMode != UiMode.GLASS,
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Text(if (viewModel.uiMode == UiMode.GLASS) "玻璃（当前）" else "液态玻璃")
                     }
                     Button(
                         onClick = { viewModel.switchUiMode(UiMode.MATERIAL) },
                         enabled = viewModel.uiMode != UiMode.MATERIAL,
                         modifier = Modifier.weight(1f)
                     ) {
-                        Text(if (viewModel.uiMode == UiMode.MATERIAL) "Material 风格（当前）" else "Material 风格")
+                        Text(if (viewModel.uiMode == UiMode.MATERIAL) "Material（当前）" else "Material")
                     }
                 }
             }
