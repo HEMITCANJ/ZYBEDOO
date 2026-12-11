@@ -45,7 +45,7 @@ fun SystemScreen(viewModel: AppViewModel) {
             }
         }
 
-        Card(Modifier.fillMaxWidth()) {
+        Card(Modifier.fillMaxWidth().liquidGlassBorder()) {
             Column(Modifier.padding(16.dp)) {
                 if (viewModel.systemRows.isEmpty()) {
                     Text(

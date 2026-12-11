@@ -52,7 +52,7 @@ fun ToolsScreen(viewModel: AppViewModel) {
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         SectionTitle(Icons.Outlined.Palette, "界面风格")
-        Card(Modifier.fillMaxWidth()) {
+        Card(Modifier.fillMaxWidth().liquidGlassBorder()) {
             Column(
                 Modifier.padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -82,7 +82,7 @@ fun ToolsScreen(viewModel: AppViewModel) {
         }
 
         SectionTitle(Icons.AutoMirrored.Filled.Launch, "一键跳转无线调试")
-        Card(Modifier.fillMaxWidth()) {
+        Card(Modifier.fillMaxWidth().liquidGlassBorder()) {
             Column(
                 Modifier.padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -104,7 +104,7 @@ fun ToolsScreen(viewModel: AppViewModel) {
         }
 
         SectionTitle(Icons.AutoMirrored.Filled.Launch, "自定义 Intent 跳转")
-        Card(Modifier.fillMaxWidth()) {
+        Card(Modifier.fillMaxWidth().liquidGlassBorder()) {
             Column(
                 Modifier.padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -160,7 +160,7 @@ fun ToolsScreen(viewModel: AppViewModel) {
         }
 
         SectionTitle(Icons.Outlined.Terminal, "ADB Shell 命令")
-        Card(Modifier.fillMaxWidth()) {
+        Card(Modifier.fillMaxWidth().liquidGlassBorder()) {
             Column(
                 Modifier.padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)

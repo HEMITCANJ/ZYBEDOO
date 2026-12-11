@@ -8,6 +8,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -112,6 +113,19 @@ private fun ActivationStatusCard(
             .fillMaxWidth()
             .clip(RoundedCornerShape(20.dp))
             .background(brush)
+            .border(
+                width = 10.dp,
+                brush = Brush.linearGradient(
+                    listOf(
+                        Color.White.copy(alpha = 0.70f),
+                        Color.White.copy(alpha = 0.18f),
+                        Color.White.copy(alpha = 0.50f),
+                        Color.White.copy(alpha = 0.12f),
+                        Color.White.copy(alpha = 0.60f)
+                    )
+                ),
+                shape = RoundedCornerShape(20.dp)
+            )
     ) {
         // 渐变光泽层（miuix 卡片微光效果）
         Box(
@@ -317,7 +331,7 @@ fun ConnectScreen(viewModel: AppViewModel) {
 
             // ---------- 激活方式一：通知配对（ADB） ----------
             SectionTitle(Icons.Outlined.Link, "激活方式一 · 通知配对")
-            Card(Modifier.fillMaxWidth()) {
+            Card(Modifier.fillMaxWidth().liquidGlassBorder()) {
                 Column(
                     Modifier.padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -499,7 +513,7 @@ fun ConnectScreen(viewModel: AppViewModel) {
 
             // ---------- 激活方式二：Shizuku 启动（AdbApi） ----------
             SectionTitle(Icons.Outlined.Security, "激活方式二 · Shizuku 启动")
-            Card(Modifier.fillMaxWidth()) {
+            Card(Modifier.fillMaxWidth().liquidGlassBorder()) {
                 Column(
                     Modifier.padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -586,7 +600,7 @@ fun ConnectScreen(viewModel: AppViewModel) {
                     Icon(Icons.Outlined.Refresh, "刷新设备")
                 }
             }
-            Card(Modifier.fillMaxWidth()) {
+            Card(Modifier.fillMaxWidth().liquidGlassBorder()) {
                 Column(Modifier.padding(16.dp)) {
                     if (viewModel.devices.isEmpty()) {
                         Text(

@@ -1,5 +1,6 @@
 package io.github.hemitcanj.zybedoo.ui.screens
 
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -11,6 +12,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -20,6 +24,24 @@ import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Surface
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+
+/** 10dp 液态玻璃边框：半透明白色渐变高光，模拟液态玻璃质感。 */
+fun Modifier.liquidGlassBorder(shape: RoundedCornerShape = RoundedCornerShape(20.dp)): Modifier =
+    this
+        .clip(shape)
+        .border(
+            width = 10.dp,
+            brush = Brush.linearGradient(
+                listOf(
+                    Color.White.copy(alpha = 0.70f),
+                    Color.White.copy(alpha = 0.18f),
+                    Color.White.copy(alpha = 0.50f),
+                    Color.White.copy(alpha = 0.12f),
+                    Color.White.copy(alpha = 0.60f)
+                )
+            ),
+            shape = shape
+        )
 
 @Composable
 fun SectionTitle(icon: ImageVector, title: String) {
@@ -72,7 +94,7 @@ fun OutputBox(text: String) {
 
 @Composable
 fun SectionCard(content: @Composable () -> Unit) {
-    Card(Modifier.fillMaxWidth()) {
+    Card(Modifier.fillMaxWidth().liquidGlassBorder()) {
         Column(Modifier.padding(16.dp)) {
             content()
         }

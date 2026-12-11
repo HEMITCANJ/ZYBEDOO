@@ -192,16 +192,41 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     var serverStatus by mutableStateOf<String?>(null)
         private set
 
+    private val binderOnReceived: () -> Unit = { message = "Shizuku binder 已连接" }
+    private val binderOnDead: () -> Unit = {
+        message = "Shizuku binder 已断开，可尝试重新激活"
+    }
+
     init {
         // Binder 生命周期：服务端重启后自动感知
-        ShizukuEngine.addLifecycleListeners(
-            onReceived = { message = "Shizuku binder 已连接" },
-            onDead = { message = "Shizuku binder 已断开，可尝试重新激活" }
-        )
+        ShizukuEngine.addLifecycleListeners(binderOnReceived, binderOnDead)
         // 监听其他应用的权限请求
         permMonitor.start(viewModelScope)
         viewModelScope.launch {
             permMonitor.pending.collect { req -> pendingPermission = req }
+        }
+    }
+
+    override fun onCleared() {
+        super.onCleared()
+        ShizukuEngine.removeLifecycleListeners(binderOnReceived, binderOnDead)
+        permMonitor.stop()
+        // 「仅此一次」授权：关闭应用时收回
+        val uids = synchronized(sessionGrantedUids) { sessionGrantedUids.toList() }
+        if (uids.isNotEmpty()) {
+            Thread {
+                uids.forEach { uid ->
+                    try {
+                        adb.shell(
+                            "sed -i '/uid.$uid=/d' " +
+                                "/data/local/tmp/shizuku/shizuku.prop " +
+                                "/data/misc/shizuku/shizuku.prop 2>/dev/null"
+                        )
+                    } catch (_: Exception) {
+                        // 忽略
+                    }
+                }
+            }.start()
         }
     }
 
@@ -213,12 +238,10 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             val result = withContext(Dispatchers.IO) { serverManager.startServer() }
             busy = false
             serverStatus = when (result) {
-                ShizukuServerManager.StartResult.DexStarted ->
-                    "服务端已启动（内置 DEX）"
-                ShizukuServerManager.StartResult.ScriptStarted ->
-                    "服务端已启动（Shizuku 脚本）"
-                ShizukuServerManager.StartResult.Failed ->
-                    "启动失败：请先连接无线调试，或将 shizuku_server.dex 放入 assets"
+                is ShizukuServerManager.StartResult.Success ->
+                    "服务端已启动（${result.mode}）"
+                is ShizukuServerManager.StartResult.Failed ->
+                    "启动失败：${result.reason}"
             }
             message = serverStatus
             refreshActivation()
@@ -232,23 +255,27 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         permMonitor.clearPending()
         viewModelScope.launch {
             when (choice) {
-                io.github.hemitcanj.zybedoo.shizuku.GrantChoice.ALWAYS -> {
-                    // 始终允许：写入服务端权限存储（通过 ADB）
-                    withContext(Dispatchers.IO) {
-                        adb.shell(
-                            "echo 'uid.${req.uid}=true' >> /data/misc/shizuku/shizuku.prop"
-                        )
-                    }
-                    message = "已始终允许 ${req.packageName} 使用 Shizuku"
-                }
+                io.github.hemitcanj.zybedoo.shizuku.GrantChoice.ALWAYS,
                 io.github.hemitcanj.zybedoo.shizuku.GrantChoice.ONCE -> {
-                    // 仅此一次：本次运行期间授予，关闭应用后失效
-                    withContext(Dispatchers.IO) {
-                        adb.shell(
-                            "echo 'uid.${req.uid}=true' >> /data/misc/shizuku/shizuku.prop"
-                        )
+                    val out = withContext(Dispatchers.IO) { grantUid(req.uid) }
+                    if (out.contains("Permission denied") || out.contains("denied")) {
+                        message = "授权写入失败（权限不足）：${out.take(100)}"
+                    } else {
+                        if (choice ==
+                            io.github.hemitcanj.zybedoo.shizuku.GrantChoice.ONCE
+                        ) {
+                            synchronized(sessionGrantedUids) {
+                                sessionGrantedUids.add(req.uid)
+                            }
+                        }
+                        message = if (choice ==
+                            io.github.hemitcanj.zybedoo.shizuku.GrantChoice.ALWAYS
+                        ) {
+                            "已始终允许 ${req.packageName} 使用 Shizuku"
+                        } else {
+                            "已允许 ${req.packageName}（关闭应用后自动收回）"
+                        }
                     }
-                    message = "已允许 ${req.packageName}（仅本次运行）"
                 }
                 io.github.hemitcanj.zybedoo.shizuku.GrantChoice.DENY -> {
                     message = "已拒绝 ${req.packageName} 的 Shizuku 权限"
@@ -257,12 +284,36 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    /** 会话内（仅此一次）授予的 uid，关闭应用时收回。 */
+    private val sessionGrantedUids = mutableListOf<Int>()
+
+    /** 写入服务端权限存储（两处候选路径），返回 shell 输出供诊断。 */
+    private fun grantUid(uid: Int): String = listOf(
+        "/data/local/tmp/shizuku/shizuku.prop",
+        "/data/misc/shizuku/shizuku.prop"
+    ).joinToString(" ") { path ->
+        try {
+            adb.shell("echo 'uid.$uid=true' >> $path 2>&1 || echo 'denied:$path'")
+                .output.trim()
+        } catch (e: Exception) {
+            "error:${e.message}"
+        }
+    }
+
     /** 配对按钮入口：先校准（假配对码记录坐标），再跳转并自动识别。 */
     fun startAutoPairFlow() {
         if (busy) return
+        // 截图读取需要媒体权限（Android 13+ 为 READ_MEDIA_IMAGES）
+        if (mediaPermissionGate?.invoke() == false) {
+            message = "已请求截图（媒体）权限，请在系统弹窗中允许后再次点「配对」"
+            return
+        }
         calibrating = true
         pairFlowStep = "校准中：记录假配对码坐标…"
     }
+
+    /** 由 MainActivity 注入：请求媒体权限，已授权返回 true。 */
+    var mediaPermissionGate: (() -> Boolean)? = null
 
     fun cancelCalibration() {
         calibrating = false
@@ -322,21 +373,31 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                 step("检测到无线调试 ${ep.display}，开始截屏监听…请截取配对码弹窗截图")
 
                 val resolver = getApplication<Application>().contentResolver
-                var bitmap: android.graphics.Bitmap? = null
+                var shot: RecentScreenshot.Shot? = null
                 val deadline = System.currentTimeMillis() + 30_000
-                while (bitmap == null && System.currentTimeMillis() < deadline) {
-                    bitmap = RecentScreenshot.latestWithinWindow(resolver, portDetectedAt)
-                    if (bitmap == null) delay(2000)
+                while (shot == null && System.currentTimeMillis() < deadline) {
+                    shot = RecentScreenshot.latestWithinWindow(resolver, portDetectedAt)
+                    if (shot == null) delay(1000)
                 }
-                if (bitmap == null) {
+                if (shot == null) {
                     pairFlowStep = null
                     flowNotif.cancel(ctx)
-                    message = "30 秒内未检测到截图，请截取配对码弹窗后重试"
+                    message = "30 秒内未检测到截图，请截取配对码弹窗后重试（并确认已授予媒体权限）"
                     return@launch
                 }
 
                 step("截屏监听到截图，OCR 识别配对码中…")
-                val code = PairingOcr.extractCode(bitmap!!, settings.pairRegion)
+                // 校准坐标为屏幕原始像素，按截图实际缩放比例换算
+                val scaledRegion = settings.pairRegion?.let { r ->
+                    android.graphics.Rect(
+                        (r.left * shot.scaleX).toInt(),
+                        (r.top * shot.scaleY).toInt(),
+                        (r.right * shot.scaleX).toInt(),
+                        (r.bottom * shot.scaleY).toInt()
+                    )
+                }
+                val code = PairingOcr.extractCode(shot.bitmap, scaledRegion)
+                shot.bitmap.recycle()
                 if (code == null) {
                     pairFlowStep = null
                     flowNotif.cancel(ctx)
@@ -354,6 +415,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                 val ok = result.output.contains("Successfully paired")
                 if (ok) {
                     step("配对成功！点击「启动」完成激活")
+                    flowNotif.update(ctx, "配对成功！点击「启动」完成激活", finished = true)
                     message = "配对成功（${ep.display}），请点击「启动」激活"
                 } else {
                     pairFlowStep = null

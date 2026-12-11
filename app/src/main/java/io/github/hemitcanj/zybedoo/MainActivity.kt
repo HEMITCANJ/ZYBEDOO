@@ -19,15 +19,37 @@ class MainActivity : ComponentActivity() {
     private val requestNotificationPermission =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
 
+    private val requestMediaPermission =
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         requestNotificationPermissionIfNeeded()
+        val vm: AppViewModel = viewModel()
+        // 注入媒体权限门：点「配对」时请求截图读取权限
+        vm.mediaPermissionGate = { requestMediaPermissionIfNeeded() }
         setContent {
-            val viewModel: AppViewModel = viewModel()
-            AppTheme(uiMode = viewModel.uiMode) {
-                RootScreen(viewModel)
+            AppTheme(uiMode = vm.uiMode) {
+                RootScreen(vm)
             }
+        }
+    }
+
+    /** 已授权返回 true；否则发起请求并返回 false。 */
+    private fun requestMediaPermissionIfNeeded(): Boolean {
+        val perm = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            Manifest.permission.READ_MEDIA_IMAGES
+        } else {
+            Manifest.permission.READ_EXTERNAL_STORAGE
+        }
+        return if (ContextCompat.checkSelfPermission(this, perm) ==
+            PackageManager.PERMISSION_GRANTED
+        ) {
+            true
+        } else {
+            requestMediaPermission.launch(perm)
+            false
         }
     }
 
