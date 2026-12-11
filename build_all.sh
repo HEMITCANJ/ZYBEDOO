@@ -12,7 +12,7 @@ export https_proxy=http://$PROXY_HOST:$PROXY_PORT
 JDK_DIR=/opt/jdk21
 SDK_DIR=/opt/android-sdk
 GRADLE_DIR=/opt/gradle-9.9.3
-APK_OUT=/run/shared/Z-BEDOO-v0.9.0testover-debug.apk
+APK_OUT=/run/shared/Z-BEDOO-v0.9.1-debug.apk
 LOG=/run/shared/build_log.txt
 STATUS=/run/shared/build_status.txt
 
@@ -73,7 +73,7 @@ build_apk() {
     local rc=$?
     if [ $rc -eq 0 ] && [ -f /workspace/app/build/outputs/apk/debug/app-debug.apk ]; then
         cp /workspace/app/build/outputs/apk/debug/app-debug.apk "$APK_OUT"
-        cp /workspace/app/build/outputs/apk/debug/app-debug.apk /workspace/Z-BEDOO-v0.9.0testover-debug.apk
+        cp /workspace/app/build/outputs/apk/debug/app-debug.apk /workspace/Z-BEDOO-v0.9.1-debug.apk
         echo "[build] 成功 -> $APK_OUT"
         echo success > "$STATUS"
         return 0

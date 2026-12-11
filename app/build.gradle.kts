@@ -17,8 +17,8 @@ android {
         applicationId = "io.github.hemitcanj.zybedoo"
         minSdk = 26
         targetSdk = 35
-        versionCode = 7
-        versionName = "0.9.0-testover"
+        versionCode = 8
+        versionName = "0.9.1"
     }
 
     buildTypes {
